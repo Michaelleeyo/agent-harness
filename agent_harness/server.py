@@ -5,7 +5,7 @@ import os
 from typing import Literal, Optional
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from agent_harness import acceptance, experience, guidance, paths, runner, tasks
+from agent_harness import acceptance, experience, guidance, knowledge, paths, runner, tasks
 
 
 class StrictServer(FastMCP):
@@ -48,13 +48,24 @@ def recall_lessons(
     project: str,
     env: Literal["local", "dev", "staging", "prod"] = "local",
     profiles: Optional[list[str]] = None,
+    query: str = "",
     include_related: bool = True,
+    include_candidates: bool = False,
 ) -> str:
-    """Recall tiered lessons (exact -> other_env -> redacted cross_project counterexamples)."""
+    """Recall tiered lessons and matching knowledge cards for a workspace/project."""
     return paths.dump(
-        experience.recall(
-            workspace, project, env, profiles=profiles, include_related=include_related
-        )
+        {
+            "cards": knowledge.search(
+                query,
+                workspace=workspace,
+                project=project,
+                profiles=profiles,
+                include_candidates=include_candidates,
+            ),
+            "lessons": experience.recall(
+                workspace, project, env, profiles=profiles, include_related=include_related
+            ),
+        }
     )
 
 
@@ -102,7 +113,25 @@ def start_task(
         require=require,
         allow_file=allow_file,
     )
-    return paths.dump({"task": created, "guidance": list(guidance.instructions(created["acceptance"]))})
+    return paths.dump(
+        {
+            "task": created,
+            "guidance": list(guidance.instructions(created["acceptance"])),
+            "knowledge_cards": knowledge.search(
+                requirement,
+                workspace=created["workspace"],
+                project=created["project"],
+                profiles=created["acceptance"]["profiles"],
+            ),
+            "lessons": experience.recall(
+                created["workspace"],
+                created["project"],
+                created["env"],
+                profiles=created["acceptance"]["profiles"],
+                include_related=True,
+            ),
+        }
+    )
 
 
 def resolve_clarification(

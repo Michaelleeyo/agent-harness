@@ -9,6 +9,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 from agent_harness import acceptance, paths, tasks
 
+REDACT_PATTERNS = (
+    (re.compile(r"https?://\S+"), "<URL>"),
+    (re.compile(r"\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b"), "<EMAIL>"),
+    (re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"), "<IP>"),
+    (re.compile(r"(?:(?:/Users|/home|/var|/tmp|/etc)/[^\s,;\"')]+|[A-Za-z]:\\[^\s,;\"')]+)"), "<PATH>"),
+    (re.compile(r"\b\d{7,}\b"), "<ID>"),
+)
+
+
+def redact(text: str) -> str:
+    """Strip URLs, emails, IP addresses, absolute filesystem paths, and long numeric IDs."""
+    cleaned = text
+    for pattern, token in REDACT_PATTERNS:
+        cleaned = pattern.sub(token, cleaned)
+    return tasks.required(cleaned)
+
 
 def _recheck_summary(task: dict) -> dict:
     data = task.get("recheck")
@@ -189,9 +205,9 @@ def promote(task_id: str, card_id: str | None = None, dest: Path | None = None, 
     if not parts:
         parts.append(task.get("title") or task["requirement"][:120])
 
-    claim = tasks.required("; ".join(parts)[:360])
+    claim = redact("; ".join(parts)[:360])
     files = {
-        rel: digest
+        Path(rel).name: digest
         for ev in (task.get("evidence") or {}).values()
         for rel, digest in (ev.get("files") or {}).items()
     }
@@ -200,7 +216,9 @@ def promote(task_id: str, card_id: str | None = None, dest: Path | None = None, 
         "workspace": task["workspace"],
         "project": task["project"],
         "claim": claim,
-        "limits": "Derived from a single completed task; re-verify when requirements or dependencies change.",
+        "limits": redact(
+            "Derived from a single completed task; re-verify when requirements or dependencies change."
+        ),
         "sources": [f"task:{task['id']}#r{task['revision']}"],
         "files": files,
         "status": "candidate",

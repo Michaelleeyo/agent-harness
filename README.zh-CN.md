@@ -28,7 +28,7 @@ flowchart LR
 
 ## 核心特性
 
-- **四类专家专业分工**（[agents/](agents/)）：拆分为[需求拆解与澄清专家](agents/requirement-analyst.md)、[缺陷排查与根因定位专家](agents/bug-investigator.md)、[页面功能与视觉验收专家](agents/ui-auditor.md)与[独立盲审复核专家](agents/requirement-reviewer.md)，由统一工作流编排协作。
+- **四类专家角色规范（文档层分工）**（[agents/](agents/)）：提供[需求拆解与澄清](agents/requirement-analyst.md)、[缺陷排查与根因定位](agents/bug-investigator.md)、[页面功能与视觉验收](agents/ui-auditor.md)与[独立盲审复核](agents/requirement-reviewer.md)四份角色规范与 Prompt 编排约定（不含内置子智能体调度代码，实际隔离上下文调用由宿主机客户端承担）。
 - **需求澄清硬门禁（未定不许开工）**（[clarify.py](agent_harness/clarify.py)、[hooks.py](agent_harness/hooks.py)）：范围、角色/操作主体、验收标准或未决问题确认前，`PreToolUse` 直接阻断代码修改，且禁止结单。
 - **机器验收执行器与防伪机制**（[runner.py](agent_harness/runner.py)）：通过 `verify` / `verify-suite` 自动运行项目 `.agent-harness/cases.json` 用例并生成带 `case_sha256` 的证据记录；`scenario/*` 禁止自报通过，且用例变更后旧证据自动失效（`stale`）。
 - **续办与跨会话交接**（[tasks.py](agent_harness/tasks.py)）：原生支持 `pause` / `block` / `resume` / `handoff` 命令与 MCP 工具，恢复时自动检测暂停期间的离线文件改动，并输出机器核验的交接单。
@@ -39,7 +39,7 @@ flowchart LR
 - **分级生命周期钩子**（[hooks/](hooks/README.md)）：`SessionStart` 防重复建单、`PreToolUse` 事前拦截只读越权/凭据泄露/高危命令、`Stop` 提醒未过门禁任务。
 - **最小权限 MCP 服务与一键客户端配置**（[server.py](agent_harness/server.py)、[client_config.py](agent_harness/client_config.py)）：MCP 默认纯只读，`AGENT_HARNESS_TASKS=1` 开启任务生命周期写入；`agent-harness setup-clients` 一键生成 Claude Code / Codex / Gemini / OpenCode 本地配置模板。
 - **渐进式场景规范与反合理化纪律**（[skills/dev-workflow/](skills/dev-workflow/SKILL.md)、[profiles/](profiles/)）：命中 `fix` / `release` / `sql` / `visual` 时按需注入对应规范，配合反合理化表减少跳步。
-- **知识沉淀与候选卡晋升闭环**（[experience.py](agent_harness/experience.py)）：结单自动捕获复核反例与文件线索，支持同环境 → 跨环境 → 跨项目脱敏三层召回，并可一键 `promote` 为候选知识卡。
+- **知识卡检索、经验沉淀与脱敏晋升**（[knowledge.py](agent_harness/knowledge.py)、[experience.py](agent_harness/experience.py)）：建单与 `agent-harness knowledge` / `recall_lessons` 均直接检索已验证知识卡与三层历史经验；`promote` 自动脱敏 URL、邮箱、IP、绝对路径与长数字编号后再写入候选卡。
 
 ---
 
@@ -125,4 +125,5 @@ AGENT_HARNESS_TASKS=1 python3 -m agent_harness.server
 ## 已知边界（Limitations & Non-Goals）
 
 - **结构门禁 ≠ 语义真值**：确定性代码能强校验原话留存、分句覆盖结构、文件快照一致性与证据新鲜度，但无法替代真正独立上下文中的模型去判断复核理由是否充分真实。
+- **无内置子智能体调度器**：`agents/` 下的四类专家目前是文档层角色规范与 Prompt 编排约定，未内置自动调度代码；真正隔离上下文的复核或专家执行依赖宿主机客户端的子智能体能力。
 - **本地控制面**：当前默认面向单机 SQLite 工作区，不包含多租户远端调度或内置 LLM API 调用（保持对任意编码客户端和模型提供商的中立）。

@@ -28,7 +28,7 @@ flowchart LR
 
 ## Key Capabilities
 
-- **Specialist Role Division** ([agents/](agents/)): Separates responsibilities across 4 dedicated experts—[requirement-analyst.md](agents/requirement-analyst.md), [bug-investigator.md](agents/bug-investigator.md), [ui-auditor.md](agents/ui-auditor.md), and [requirement-reviewer.md](agents/requirement-reviewer.md)—orchestrated by a single entry skill.
+- **Specialist Role Specs (Documentation Layer)** ([agents/](agents/)): Defines 4 role specifications—[requirement-analyst.md](agents/requirement-analyst.md), [bug-investigator.md](agents/bug-investigator.md), [ui-auditor.md](agents/ui-auditor.md), and [requirement-reviewer.md](agents/requirement-reviewer.md)—for prompt-level division of labor (no built-in subagent scheduler; isolated context delegation relies on the host client).
 - **Pre-Code Clarification Gate** ([clarify.py](agent_harness/clarify.py), [hooks.py](agent_harness/hooks.py)): Locks editing (via `PreToolUse`) and task completion whenever scope, roles/actors, acceptance criteria, or open questions remain unresolved.
 - **Machine-Executed Verification Runner** ([runner.py](agent_harness/runner.py)): Executes registered `.agent-harness/cases.json` scenarios (`verify` / `verify-suite`) with tamper-evident SHA-256 proofs; `scenario/*` checks cannot be self-reported and automatically turn `stale` if the case definition changes.
 - **Pause, Resume & Handoff Continuity** ([tasks.py](agent_harness/tasks.py)): First-class `pause` / `block` / `resume` / `handoff` commands and MCP tools preserve checkpoints, detect offline file edits on resume, and generate machine-verified handoff briefs for fresh sessions or other models.
@@ -39,7 +39,7 @@ flowchart LR
 - **Tiered Lifecycle Hooks** ([hooks/](hooks/README.md)): `SessionStart` surfaces open tasks to prevent duplicates, `PreToolUse` blocks read-only scope violations, secret leaks, and destructive shell commands (`exit 2`), and `Stop` flags unfinished gates.
 - **Least-Privilege MCP Server & Client Setup Generator** ([server.py](agent_harness/server.py), [client_config.py](agent_harness/client_config.py)): Read-only by default (`AGENT_HARNESS_TASKS=1` enables local task lifecycle tools); `agent-harness setup-clients` generates ready-to-use local MCP, Hooks, and Skill configs for Claude Code, Codex, Gemini, and OpenCode.
 - **Progressive Profile Disclosure & Anti-Rationalization** ([skills/dev-workflow/](skills/dev-workflow/SKILL.md), [profiles/](profiles/)): Dynamically injects scenario guidance (`debugging`, `frontend`, `sql`, `visual`) only when matched, paired with an anti-rationalization table.
-- **Experience Capture & Knowledge Promotion** ([experience.py](agent_harness/experience.py)): Automatically captures blind-review counterexamples and changed files on frozen completion, supports tiered recall (`exact` → `other_env` → redacted `cross_project`), and promotes tasks into candidate knowledge cards via `promote`.
+- **Knowledge Cards, Experience Capture & Redacted Promotion** ([knowledge.py](agent_harness/knowledge.py), [experience.py](agent_harness/experience.py)): Automatically searches verified knowledge cards and tiered lessons (`exact` → `other_env` → redacted `cross_project`) at task start and via `knowledge` / `recall_lessons`; `promote` strips URLs, emails, IPs, absolute paths, and long numeric IDs before writing candidate cards.
 
 ---
 
@@ -125,4 +125,5 @@ AGENT_HARNESS_TASKS=1 python3 -m agent_harness.server
 ## Known Limitations & Non-Goals
 
 - **Structural Gate ≠ Semantic Ground Truth**: Deterministic code strictly verifies verbatim retention, clause coverage structure, file-snapshot integrity, and evidence freshness, but cannot replace an isolated-context reviewer for judging whether a review rationale is semantically sound.
+- **No Built-in Subagent Scheduler**: The 4 specialist definitions under `agents/` are documentation-layer role contracts and prompt orchestration guides; spawning truly isolated reviewer/specialist contexts is delegated to the host coding client.
 - **Local Control Plane**: Designed as a lightweight local SQLite harness rather than a multi-tenant remote orchestrator or LLM API wrapper, keeping it neutral across coding clients and model providers.

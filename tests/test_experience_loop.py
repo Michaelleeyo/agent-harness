@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from agent_harness import experience, tasks
+from agent_harness import experience, knowledge, tasks
 
 
 class ExperienceLoopTests(unittest.TestCase):
@@ -81,11 +81,30 @@ class ExperienceLoopTests(unittest.TestCase):
         self.assertEqual(cross[0]["scope"], "cross_project")
         self.assertNotIn("files", cross[0])
 
-        # Promote writes candidate card
+        # Promote writes redacted candidate card and makes it searchable
         promoted = experience.promote("EXP-1", card_id="rounding-edge")
         self.assertTrue(promoted["written"])
         cards = json.loads(Path(promoted["path"]).read_text(encoding="utf-8"))
         self.assertEqual(cards[0]["id"], "rounding-edge")
+
+        # Searchable via knowledge.search(include_candidates=True)
+        found = knowledge.search("rounding", workspace="team-a", project="billing", include_candidates=True)
+        self.assertTrue(any(c["id"] == "rounding-edge" for c in found))
+
+    def test_promote_redacts_urls_emails_ips_paths_and_long_ids(self):
+        cleaned = experience.redact(
+            "Check https://internal.example.com/api from 10.20.30.40 by dev@corp.com at /tmp/secret/run.log order 987654321"
+        )
+        self.assertIn("<URL>", cleaned)
+        self.assertIn("<IP>", cleaned)
+        self.assertIn("<EMAIL>", cleaned)
+        self.assertIn("<PATH>", cleaned)
+        self.assertIn("<ID>", cleaned)
+        self.assertNotIn("internal.example.com", cleaned)
+        self.assertNotIn("10.20.30.40", cleaned)
+        self.assertNotIn("dev@corp.com", cleaned)
+        self.assertNotIn("/tmp/secret/run.log", cleaned)
+        self.assertNotIn("987654321", cleaned)
 
 
 if __name__ == "__main__":

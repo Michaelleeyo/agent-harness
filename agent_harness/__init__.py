@@ -10,6 +10,7 @@ __all__ = [
     "guidance",
     "hooks",
     "impact",
+    "knowledge",
     "paths",
     "recheck",
     "runner",

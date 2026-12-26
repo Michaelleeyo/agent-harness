@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from agent_harness import acceptance, client_config, experience, guidance, impact, paths, runner, tasks
+from agent_harness import acceptance, client_config, experience, guidance, impact, knowledge, paths, runner, tasks
 
 
 def _print_json(data) -> None:
@@ -139,10 +139,18 @@ def main(argv: list[str] | None = None) -> int:
     p_lessons.add_argument("--profile", action="append", dest="profiles")
     p_lessons.add_argument("--related", action="store_true")
 
-    p_promote = sub.add_parser("promote", help="Promote a completed task into a candidate knowledge card")
+    p_promote = sub.add_parser("promote", help="Promote a completed task into a redacted candidate knowledge card")
     p_promote.add_argument("key")
     p_promote.add_argument("--card-id")
     p_promote.add_argument("--dry-run", action="store_true")
+
+    p_kb = sub.add_parser("knowledge", help="Search verified (and optional candidate) knowledge cards")
+    p_kb.add_argument("query", nargs="?", default="")
+    p_kb.add_argument("--workspace")
+    p_kb.add_argument("--project")
+    p_kb.add_argument("--profile", action="append", dest="profiles")
+    p_kb.add_argument("--include-candidates", action="store_true")
+    p_kb.add_argument("--limit", type=int, default=5)
 
     p_clients = sub.add_parser("setup-clients", help="Generate ready-to-use MCP, Hooks, and Skill configs for clients")
     p_clients.add_argument("--dest", help="Output directory (defaults to data/clients)")
@@ -181,6 +189,19 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     "task": task,
                     "guidance": list(guidance.instructions(task["acceptance"])),
+                    "knowledge_cards": knowledge.search(
+                        args.requirement,
+                        workspace=task["workspace"],
+                        project=task["project"],
+                        profiles=task["acceptance"]["profiles"],
+                    ),
+                    "lessons": experience.recall(
+                        task["workspace"],
+                        task["project"],
+                        task["env"],
+                        profiles=task["acceptance"]["profiles"],
+                        include_related=True,
+                    ),
                 }
             )
         elif args.cmd == "revise":
@@ -308,6 +329,17 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.cmd == "promote":
             _print_json(experience.promote(args.key, card_id=args.card_id, dry_run=args.dry_run))
+        elif args.cmd == "knowledge":
+            _print_json(
+                knowledge.search(
+                    args.query,
+                    workspace=args.workspace,
+                    project=args.project,
+                    profiles=args.profiles,
+                    include_candidates=args.include_candidates,
+                    limit=args.limit,
+                )
+            )
         elif args.cmd == "setup-clients":
             _print_json(
                 client_config.generate(
