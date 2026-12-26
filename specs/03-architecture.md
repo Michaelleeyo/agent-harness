@@ -2,20 +2,20 @@
 
 ```mermaid
 flowchart TB
-    User["User (Natural Language)"] --> Client["Coding Agent Client\n(CLI / MCP / Hooks / Skills)"]
+    User["用户（自然语言原话）"] --> Client["编码 Agent 客户端\n（CLI / MCP / Hooks / Skills）"]
 
-    subgraph ControlPlane["Deterministic Control Plane (agent_harness)"]
-        Hooks["Lifecycle Hooks\nSessionStart · PreToolUse · Stop"]
-        Ledger["Task Ledger (SQLite)\nAppend-only · Optimistic Lock"]
-        Accept["Acceptance Engine\nL1-L5 Levels · SHA-256 Snapshots · Auto-Stale"]
-        Recheck["Blind Review Gate\nDigest Packet · Clause Coverage · Severity"]
-        Exp["Experience Loop\nCapture · Tiered Recall · Card Promotion"]
-        Grants["Host Grants\nRead-only File / Env Scope"]
+    subgraph ControlPlane["确定性控制面（agent_harness）"]
+        Hooks["生命周期钩子\nSessionStart · PreToolUse · Stop"]
+        Ledger["SQLite 任务账本\n追加式快照 · 乐观锁"]
+        Accept["验收门禁引擎\nL1–L5 证据 · SHA-256 快照 · 自动过期"]
+        Recheck["独立盲审门禁\nDigest 复核包 · 分句覆盖 · 严重度分级"]
+        Exp["经验沉淀闭环\n自动捕获 · 分层召回 · 候选卡晋升"]
+        Grants["宿主机授权校验\n只读授权文件 / 环境白名单"]
     end
 
-    subgraph Adapters["Pluggable Project Adapters"]
-        Local["LocalAdapter (Default)"]
-        Custom["Custom Platform Adapter"]
+    subgraph Adapters["可插拔项目适配层"]
+        Local["LocalAdapter（默认本地适配器）"]
+        Custom["自定义平台适配器"]
     end
 
     Client --> Hooks

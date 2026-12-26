@@ -14,14 +14,14 @@
 
 ```mermaid
 flowchart LR
-    U["User Request\n(Verbatim)"] --> A["Coding Agent\n(Skills + Profiles)"]
-    A -->|PreToolUse / Stop| H["Lifecycle Hooks\nBlock Secrets & Scope Violations"]
-    A -->|CLI / MCP| L["SQLite Task Ledger\nAppend-Only + Optimistic Lock"]
-    L --> E["Acceptance Engine\nL1-L5 Evidence + SHA-256 Staleness"]
-    E --> R["Independent Blind Review\nDigest Packet + Severity Gate"]
-    R -->|Passed| F["Frozen Delivery Report"]
-    F --> K["Experience Loop\nTiered Recall + Card Promotion"]
-    E --> P["ProjectAdapter\n(LocalAdapter / Custom)"]
+    U["用户原始需求\n（完整原话留存）"] --> A["编码 Agent\n（Skills + 动态 Profiles）"]
+    A -->|PreToolUse / Stop| H["生命周期钩子\n拦截凭据泄露与越权改动"]
+    A -->|CLI / MCP| L["SQLite 任务账本\n追加式快照 + 乐观锁"]
+    L --> E["验收门禁引擎\nL1–L5 证据 + SHA-256 自动过期"]
+    E --> R["独立盲审门禁\nDigest 复核包 + 严重度分级"]
+    R -->|门禁通过| F["冻结交付报告"]
+    F --> K["经验沉淀闭环\n分层召回 + 候选卡晋升"]
+    E --> P["项目适配层\n（LocalAdapter / 自定义适配器）"]
 ```
 
 ---
