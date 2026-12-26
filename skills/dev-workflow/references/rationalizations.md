@@ -1,16 +1,16 @@
-# 歧义澄清与反合理化速查
+# Clarification & Evidence Level Reference
 
-## 触发歧义门禁的 4 类问题
+## 4 Triggers for the Clarification Gate
 
-1. **目标范围不明**：同一仓库存在多个相近模块/入口，无法从源码唯一确认。
-2. **历史兼容不明**：新数据结构或新接口是否需要兼容历史存量记录。
-3. **运行环境不明**：改动仅停留在本地验证，还是需要进入集成/预发环境。
-4. **越权边界不明**：涉及不可逆变更、数据迁移或外部发布且尚未获得明确授权。
+1. **Ambiguous Target Scope**: Multiple modules or entry points could match and cannot be disambiguated from source.
+2. **Legacy Compatibility Unknown**: Unclear whether schema/payload changes must remain backward-compatible with historical records.
+3. **Target Environment Unknown**: Unclear whether verification stops locally or targets dev/staging/prod.
+4. **Authorization Boundary Unknown**: Irreversible operations, data migrations, or external outbound side effects without explicit approval.
 
-## 证据等级参考（L1–L5）
+## Evidence Levels (L1–L5)
 
-- **L1**：静态代码阅读或配置核对。
-- **L2**：局部语法/类型/静态规则检查。
-- **L3**：本机自动化单元测试或隔离集成测试（含脱敏输出记录）。
-- **L4**：目标环境真实接口/端到端运行验证并重读结果。
-- **L5**：真实页面交互与前后视觉截图对比审查。
+- **L1**: Static source reading or configuration inspection.
+- **L2**: Local syntax, type, or static rule checks.
+- **L3**: Local automated unit or isolated integration tests (with redacted proof output).
+- **L4**: Real target-environment API or end-to-end execution with independent state re-read.
+- **L5**: Real interactive UI execution with masked before/after screenshots and visual review.

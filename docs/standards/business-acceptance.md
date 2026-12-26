@@ -1,43 +1,41 @@
-# 从需求到业务验收（Business Acceptance Standard）
+# Business Acceptance Standard
 
-适用于所有软件项目。按本次需求、现有业务规则与授权范围选择检查项；本规范不绑定任何特定业务域、框架或历史问题。
+Applicable to all software projects regardless of domain or stack. Select checks according to the current requirement, existing business rules, and authorized scope.
 
-## 1. 实施前：拆解原话、决策表与反向追踪
+## 1. Before Implementation: Decomposition, Decision Tables & Bidirectional Tracing
 
-1. **读原话与最新纠正**：完整列出目标、禁止项、保留项与未决条件。将每一条可观察行为写成独立预期——明确**谁、在什么状态、从哪个入口、做什么操作**，以及页面、数据和下游分别应发生什么。
-2. **禁止混用身份概念**：不要把登录主体、执行凭据、业务归属和通知接收对象混成一个条件。
-3. **先查源码再问分歧**：优先从源码、现有规则、契约与历史数据结构中消除疑问；遇到影响权限、不可逆操作、真实外发或互斥结果的歧义，带着选项与后果一次问清再动手。
-4. **双向追踪与决策表**：从入口正向追踪到服务、模型及下游，再从变更字段反查所有其他调用方（新增、编辑、查看、批量、导入、定时任务）。时间、状态、集合和角色存在组合时，先列决策表覆盖临界点及互相冲突的输入。明确允许变化区域与不得改变的组件、权限、默认值和交互。
+1. **Read Verbatim Requests & Corrections**: List goals, prohibitions, preserved behaviors, and open conditions. Express every observable behavior as an independent expectation: **who, in what state, from which entry point, performs what action**, and what should happen in the UI, storage, and downstream systems.
+2. **Separate Identity Concepts**: Never conflate login principal, execution credential, business owner, and notification recipient.
+3. **Verify From Source Before Asking**: Resolve questions from source code, contracts, and historical data first. When ambiguities impact permissions, irreversible actions, real outbound notifications, or mutually exclusive outcomes, lock the clarification gate and ask once with options and consequences.
+4. **Bidirectional Tracing & Decision Tables**: Trace forward from entry points to services, models, and downstream systems, then trace backward from modified fields to all callers (create, edit, view, batch, import, background jobs). Build decision tables for combined time, state, set, and role boundaries.
 
-## 2. 建单与续办：影响维度自动推导
+## 2. Task Creation & Impact Dimensions
 
-自然语言自动推断仅为起点。调用 `agent-harness start`（或 MCP `start_task`）时，引擎会自动从脱敏原话推断意图（只读信号自动锁定 `diagnosis`）和命中的影响维度，生成实施前决策清单与业务检查项；Agent 应结合源码追踪结果用 `--impact` 补充隐藏维度，用可重复的 `--require '独立名称=可观察结果'` 补充特定业务规则。
+Natural-language inference is only a starting point. Calling `agent-harness start` (or MCP `start_task`) automatically infers intent (locking read-only cues to `diagnosis`) and derives pre-implementation decisions and business checks across 9 dimensions. Supplement hidden dimensions discovered in source via `--impact`, custom rules via `--require 'label=expected'`, and machine-executed cases via `--scenario`.
 
-| 维度 | 建单前必须明确的决策与核对范围 |
+| Dimension | Pre-Implementation Decisions & Verification Scope |
 | --- | --- |
-| `time` | 取值优先级、时区、精度、空值、包含/不包含临界点、逆序区间 |
-| `people` | 集合来源、排除规则、去重键、多角色冲突优先级、无效标识与空集合 |
-| `identity` | 登录主体、执行凭据、业务归属与目标范围分离，分别验允许与拒绝路径 |
-| `form` | 全部入口、新增/编辑/查看各模式默认值、条件必填、提交失败保留输入 |
-| `write` | 成功信号、事务边界、唯一键、独立重读、失败回滚与重复提交幂等 |
-| `external` | 接口契约版本、出站身份、目标端独立回查、超时/拒绝与补偿责任 |
-| `lifecycle` | 创建、变更、删除/撤销的关联键、旧值失效与下游一致性 |
-| `ui` | 允许变化区域及必须保留的既有入口、交互、提示与权限 |
-| `no_send` | 禁止外部副作用时，通过隔离调用计数或脱敏审计证明零外发 |
+| `time` | Precedence, timezone, precision, nulls, inclusive/exclusive boundaries, inverted ranges |
+| `people` | Set source, exclusions, deduplication key, multi-role precedence, invalid IDs, empty sets |
+| `identity` | Separate actor, credential, owner, and target scope; test both allowed and denied paths |
+| `form` | All entry points, per-mode defaults, conditional required fields, error preservation |
+| `write` | Success signal, transaction boundary, unique key, independent re-read, rollback, idempotency |
+| `external` | Contract version, outbound identity, target-side re-read, timeout/rejection & compensation |
+| `lifecycle` | Create, update, and remove correlation keys, stale-value invalidation, downstream consistency |
+| `ui` | Allowed change regions and protected entry points, interactions, prompts, and permissions |
+| `no_send` | Prove zero outbound side effects via isolated call counters or redacted audit logs |
 
-已有任务先查 `agent-harness show TASK_ID --history` 与 `agent-harness accept TASK_ID`，复用同一任务 ID。需求变化使用 `agent-harness revise` 并携带当前 `revision`；修订会清空旧证据但保留历史版本可追溯。用户纠正后，必须把纠正写入预期并补对应反例，避免只修示例数据。
+## 3. Execution: Positive Cases, Counterexamples & Independent Re-Read
 
-## 3. 实际验收：正例、反例与独立重读
+- Prepare minimal authorized test data, record redacted business keys, execute from real entry points, and **independently re-read** persisted and downstream state.
+- Test positive paths first, then negative counterexamples, invalid inputs, and recovery paths.
+- Never trigger real notifications, charges, deletes, or production copies just to test; mocked runs never count as real `delivery`.
+- Mark unverified gaps honestly as `unverified` when permissions or environments are unavailable.
 
-- 按任务权限准备最小测试数据，记录脱敏业务键，从真实入口操作并**独立重读**结果。
-- 先验正例，再验不应生效的反例、异常输入与恢复路径；对照保存前、保存后、重新打开与下游状态。
-- 存在外部副作用时先确认测试对象与授权，严禁为验证擅自向真实用户发送通知、扣款、删除或复制生产数据；模拟结果不得冒充真实送达（`delivery`）。
-- 缺乏权限或环境时诚实标 `unverified` 并说明验证缺口。
+## 4. Failure Recovery & Delivery
 
-## 4. 失败恢复与结单交付
-
-1. 查看 `agent-harness accept TASK_ID` 输出的 `failed` / `stale` 项与 `recovery` 恢复建议。
-2. 沿用户操作 → 实际请求 → 响应 → 服务日志 → 持久化数据 → 下游逐层定位第一个偏差；先查现存状态再重试，防止重复写入。
-3. 连续两轮同类失败无新证据时立即止损更换定位方法，禁止循环盲试。
-4. 用 `agent-harness evidence` 逐项提交观察、等级（L1–L5）、`--watch` 源码文件与 `--proof` 脱敏证据文件；修改源码后旧证据自动降级为 `stale` 必须重验。
-5. 非只读任务按 `agents/requirement-reviewer.md` 完成独立盲审后，运行 `agent-harness finish` 冻结交付报告并自动沉淀经验。绝不能把“已编译”“接口返回 200”写成“业务已完成”。
+1. Inspect `failed` / `stale` items and `recovery` guidance from `agent-harness accept TASK_ID`.
+2. Trace the first deviation across user action -> request -> response -> logs -> persisted data -> downstream; check existing state before retrying writes.
+3. Stop after two failed rounds without new evidence and switch diagnostic hypotheses.
+4. Run registered scenarios via `agent-harness verify-suite` (never self-reported) and record remaining checks via `agent-harness evidence` with `--watch` and `--proof`.
+5. Complete independent blind review (`agents/requirement-reviewer.md`) before `agent-harness finish`. Never equate "compiled" or "HTTP 200" with "business requirement satisfied".

@@ -1,8 +1,8 @@
-# 独立盲审协议速查
+# Blind Review Protocol Quick Reference
 
-1. 导出复核包：`agent-harness recheck TASK_ID`
-2. 独立上下文仅读取：复核包（`requests`、`clauses`、`changes`、`evidence`、`digest`）、脱敏 `git diff` 与证据附件。
-3. 按 `agents/requirement-reviewer.md` 审查四轴（需求覆盖、反例与兼容、变更边界、数据与权限安全）。
-4. 仅 `critical` 与 `required` 阻塞结单；`optional` 与 `nit` 留档供交付参考。
-5. 提交复核：`agent-harness recheck TASK_ID --revision REV --file review.json`
-6. 复核后若继续修改源码，复核包 `digest` 与文件快照变化会自动使旧证据与旧复核失效，强制重验。
+1. Export the review packet: `agent-harness recheck TASK_ID`
+2. Independent context reads ONLY: the review packet (`requests`, `clauses`, `changes`, `evidence`, `digest`), redacted `git diff`, and proof artifacts.
+3. Audit all 4 axes per `agents/requirement-reviewer.md`: requirement coverage, counterexamples & compatibility, change scope, and data/permission safety.
+4. Only `critical` and `required` block completion; `optional` and `nit` are preserved for delivery reference.
+5. Submit review: `agent-harness recheck TASK_ID --revision REV --file review.json`
+6. Any source edit after review changes the snapshot and packet `digest`, invalidating both old evidence and the old review.

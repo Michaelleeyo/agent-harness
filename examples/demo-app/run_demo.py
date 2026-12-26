@@ -45,7 +45,7 @@ def main() -> int:
             project_root=str(project_dir),
             workspace="demo",
             project="order-service",
-            requirement="支持多附件保存，同时兼容历史单附件数据",
+            requirement="Support multi-attachment saving; preserve legacy single-attachment compatibility",
             scenario=["unit_tests"],
             require_clarification=True,
             open_questions=["Empty attachment list allowed?"],

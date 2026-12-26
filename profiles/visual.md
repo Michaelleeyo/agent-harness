@@ -1,4 +1,4 @@
-视觉与页面布局改动须提供可核验的前后对比证据（L5），完整规范见 docs/standards/ui-acceptance.md：
-1. 在改动前采集相同角色、筛选条件与多视口（sizes）的 before 基线，先用 mask 遮罩敏感字段再截图。
-2. 最小化允许变化区（allow），独立核对布局对齐、溢出截断、控制台错误与失败请求，禁止仅凭 CSS 源码推测视觉效果。
-3. 逐视口查看原始截图与差异图并输出脱敏视觉审查结论，仅改配色或文案时禁止破坏既有布局结构与关键交互入口。
+UI and visual changes require verifiable before/after evidence (L5); see `docs/standards/ui-acceptance.md` for the full standard:
+1. Capture `before` baselines under identical role, filters, and CSS viewports (`sizes`) after masking sensitive fields (`mask`).
+2. Keep allowed change zones (`allow`) minimal and independently verify alignment, overflow truncation, console errors, and failed requests; never infer layout correctness from CSS alone.
+3. Inspect raw screenshots and diffs across viewports and record a redacted visual review; theme/copy-only changes must preserve existing layout structure and entry points.

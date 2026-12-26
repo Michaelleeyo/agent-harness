@@ -1,5 +1,5 @@
-排错遵循五步法：复现问题并记录基线 -> 定位根因调用链 -> 缩小到最小改动范围 -> 实施修复 -> 补充反例与防线验证。
-1. 复现证据格式：固定记录「入口与输入条件 / 实际错误现象 / 预期结果 / 脱敏依据（日志、响应、截图或文件路径）」，未复现先标明假设，禁止凭猜测改代码。
-2. 根因定位精度：必须落到具体「文件:行号」及触发分支或状态条件，核对共享调用方后再动最小范围。
-3. 修复后反例：必须先复测原始复现场景确认消除，再补验关联反例（边界值、历史旧数据或相邻入口），原场景未覆盖不得标 passed。
-4. 两轮止损：连续两轮修复未生效或触发新错误时立即止损，回查复现基线与调用链假设，禁止盲目试错打补丁。
+Follow the 5-step debugging discipline: Reproduce -> Localize -> Minimize -> Fix -> Guard.
+1. Reproduction evidence format: record `Entry & Input / Actual Failure / Expected Outcome / Redacted Evidence (log, response, screenshot, or file path)`. Mark hypotheses explicitly if unverified; never edit based on guesses.
+2. Root-cause precision: pinpoint the exact `file:line`, triggering branch, and state condition; audit shared callers before making the minimal change.
+3. Counterexample coverage: re-test the original failing scenario first, then verify related counterexamples (boundary values, legacy payloads, adjacent entry points). Never mark `passed` without covering the original scenario.
+4. Two-round stop-loss: if two consecutive fix attempts fail or introduce new errors, stop immediately and re-verify the reproduction baseline and call-chain assumptions.

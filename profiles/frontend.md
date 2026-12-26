@@ -1,4 +1,4 @@
-前端与发布变更须核对构建产物、运行态加载版本与真实交互路径：
-1. 核对源码改动、构建产物与目标运行环境加载的资源版本一致，避免缓存或旧包覆盖改动。
-2. 保留既有入口、路由与历史数据渲染兼容，禁止顺手改动非目标页面样式或公共组件契约。
-3. 静态编译通过不等于运行态可用，须结合真实入口交互或自动化测试留存证据。
+Frontend and release changes must verify build outputs, runtime loaded versions, and real interactive flows:
+1. Verify source changes, built artifacts, and the asset version actually loaded by the target runtime match, preventing stale bundles or caches from masking changes.
+2. Preserve existing routes, entry points, and legacy data rendering; avoid drive-by edits to shared components or unrelated pages.
+3. Static compilation does not prove runtime behavior; back claims with real interactive checks or automated test evidence.

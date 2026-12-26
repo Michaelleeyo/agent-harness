@@ -1,19 +1,19 @@
 # 01 · Vision
 
-## 问题背景
+## Problem Statement
 
-大多数编码 Agent 工程实践把流程规则写进超长 Prompt，完全依赖大模型的“自觉性”去记忆状态、保留边界条件、执行回归验证和遵守权限边界。在多轮排查、报错重试或上下文压缩后，常见失效模式包括：
+Most coding-agent setups stuff engineering rules into long prompts and rely entirely on the LLM's self-discipline to track state, preserve edge constraints, re-run tests, and respect scope boundaries. Across multi-turn debugging, retries, and context compaction, four failure modes recur:
 
-1. **原话失真**：模型把多行需求总结成一行摘要，顺手丢掉历史兼容等隐含约束。
-2. **证据失真与过期**：模型改完代码忘了重跑测试，或用静态推演冒充真实运行结果。
-3. **运动员兼当裁判员**：同一个上下文自己定验收项、自己写代码、自己宣布全部通过。
-4. **工具越权与凭据泄露**：通过内置 `Edit`/`Bash` 绕过只读任务边界，或在日志/命令中夹带密钥。
+1. **Requirement Drift**: Compressing multi-line requests into one-line summaries drops compatibility or boundary constraints.
+2. **Stale or Fabricated Evidence**: Editing code after tests pass without re-running, or substituting static reasoning for runtime proof.
+3. **Self-Grading Blind Spots**: The same context defines checks, writes code, and declares everything passed.
+4. **Scope & Secret Leaks**: Built-in `Edit`/`Bash` tools bypass read-only boundaries or expose credentials in commands and logs.
 
-## 核心工程原则
+## Core Engineering Principle
 
-**让大模型负责理解与执行，让确定性代码负责状态、证据、复核与权限门禁。**
+**Let the LLM handle understanding and execution; let deterministic code enforce state, evidence, review, and permission gates.**
 
-- **Append-only + 乐观锁**：任务状态保存在本地 SQLite，每次变更校验 `revision`，避免静默覆盖。
-- **快照绑定证据**：文件哈希与证据产物 SHA-256 绑定，源码或附件变化后旧证据自动降级为 `stale`。
-- **原话驱动独立盲审**：复核包与当前原话分句、文件差异和证据摘要绑定（SHA-256 digest），缺失覆盖或存在阻塞项时无法结单。
-- **零核心依赖与客户端无关**：核心引擎仅用 Python 标准库，通过 CLI、MCP、Hooks 与 `agentskills.io` 规范适配不同客户端。
+- **Append-Only Ledger + Optimistic Locking**: Local SQLite snapshots checked by `revision` prevent silent overwrites.
+- **Snapshot-Bound Evidence**: File and proof SHA-256 hashes automatically mark prior checks `stale` after any modification.
+- **Verbatim-Driven Blind Review**: Digest-bound packets require clause-by-clause coverage, counterexamples, and scope checks.
+- **Zero Core Dependencies & Client-Agnostic**: Built purely on the Python standard library; integrates via CLI, MCP, Hooks, and `agentskills.io`.

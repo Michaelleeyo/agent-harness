@@ -1,13 +1,13 @@
 # Lifecycle Hooks
 
-`hooks/` 提供只读、客户端无关的生命周期钩子，补齐通用客户端内置工具（`Edit`/`Write`/`Bash`）绕过任务门禁的盲区：
+`hooks/` provides read-only, client-agnostic lifecycle hooks that close the gap when a coding client's built-in tools (`Edit` / `Write` / `Bash`) bypass MCP or CLI gates:
 
-| 钩子 | 脚本 | 默认行为 | `--strict` |
+| Hook | Script | Default Behavior | `--strict` |
 | --- | --- | --- | --- |
-| `SessionStart` | `hooks/session_start.py` | 列出未结单任务与断点，避免重复建单 | — |
-| `PreToolUse` | `hooks/pre_tool_use.py` | 拦截只读任务越权改文件、明文凭据、高危不可逆命令（退出码 `2`）；无活跃任务改外部文件时提醒 | 无活跃任务改外部文件也阻断（退出码 `2`） |
-| `Stop` | `hooks/stop_check.py` | 提醒仍有未通过验收或待盲审的活跃任务 | 存在未完成门禁时返回退出码 `2` |
+| `SessionStart` | `hooks/session_start.py` | Lists open tasks and checkpoints to prevent duplicate task creation | — |
+| `PreToolUse` | `hooks/pre_tool_use.py` | Blocks read-only scope violations, unresolved clarification gates, secret leaks, and destructive commands (`exit 2`); warns on edits without an active task | Also blocks edits without an active task (`exit 2`) |
+| `Stop` | `hooks/stop_check.py` | Reports active tasks with unfinished acceptance or blind review gates | Exits `2` when open gates remain |
 
-## 接入方式
+## Integration
 
-将 [hooks.json](hooks.json) 中的 `/ABS/PATH/TO/agent-harness` 替换为本机仓库绝对路径，合并到支持生命周期钩子的客户端配置中即可。
+Replace `/ABS/PATH/TO/agent-harness` in [hooks.json](hooks.json) with your local repository path (or run `agent-harness setup-clients`), then merge it into your client's hook configuration.

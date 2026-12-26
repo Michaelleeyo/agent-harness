@@ -1,4 +1,4 @@
-SQL 与数据变更须在执行前完成静态与边界核查：
-1. 核对目标库方言、字段类型、空值约束、索引影响及大表锁表风险。
-2. 变更脚本必须明确 WHERE 作用范围、幂等性与回滚方案，严禁无条件更新或删除。
-3. 涉及历史数据兼容时，须分别验证新写入记录与历史旧记录的读写路径。
+SQL and schema/data migrations require static and boundary verification before execution:
+1. Verify target SQL dialect, column types, nullability constraints, index impact, and table-locking risk.
+2. Every mutation script must specify explicit `WHERE` boundaries, idempotency behavior, and a rollback plan; never run unbounded updates or deletes.
+3. When legacy data compatibility applies, verify both newly written rows and historical records on read and write paths.

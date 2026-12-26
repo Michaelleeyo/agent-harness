@@ -1,16 +1,16 @@
-# 页面功能与视觉验收（UI & Visual Acceptance Standard）
+# UI & Visual Acceptance Standard
 
-适用于所有涉及页面布局、配色、字体、按钮位置或交互改版的任务。视觉验收要求在改动前采集基线，改动后在同等条件下执行前后对比与人工/视觉模型审查。
+Applicable to tasks involving page layout, color themes, typography, control placement, or interactive redesigns. Visual acceptance requires capturing pre-change baselines and performing structured before/after inspection under identical conditions.
 
-## 1. 何时启用
+## 1. When Required
 
-- 涉及布局、配色、字体、组件样式或交互调整时，建单命中 `visual` profile（可通过 `--profile fix --profile visual` 同时约束代码与页面）。
-- `visual` 场景要求目标环境 **L5** 证据（真实页面运行 + 脱敏前后对比截图 + 视觉审查结论）。
-- 仅讨论方案或输出设计稿时保持只读预览，不扩大为真实代码改动。
+- Enable `visual` profile (`--profile fix --profile visual`) whenever layout, theme, styling, or interaction changes.
+- `visual` criteria require target-environment **L5** evidence (real rendered page + masked before/after screenshots + written visual review).
+- Design-only discussions stay read-only without expanding into source changes.
 
-## 2. 成对基线与断言配置
+## 2. Paired Baseline & Assertion Configuration
 
-在改动前与改动后使用**完全相同的角色、筛选条件、测试数据与视口尺寸**采集 `before` / `after` 成对基线：
+Capture `before` and `after` baselines using **identical role, filters, dataset, and CSS viewports**:
 
 ```json
 {
@@ -28,16 +28,16 @@
 }
 ```
 
-### 关键纪律
+### Key Rules
 
-- **先脱敏再截图（`mask`）**：遮罩必须覆盖姓名、账号、工号及敏感业务字段；未匹配脱敏选择器时停止采集，严禁留存或分享未脱敏截图。
-- **多视口与缩放（`sizes`）**：`sizes` 代表 CSS 视口而非物理显示器；浏览器非 100% 缩放须单独建场景核对，设备像素比不能替代真实缩放测试。
-- **最小允许变化区（`allow`）**：只放行明确允许变化的局部区域，禁止放行覆盖全页的大容器；控件结构、对齐、截断（`fit`）与计算样式（`css`）仍独立断言。
-- **反例场景覆盖**：列表覆盖空状态、大量数据、长文本截断、分页与权限差异；表单覆盖新增、编辑、回填与重开；弹窗覆盖小屏底部操作区。
+- **Mask Before Capture (`mask`)**: Redact names, account IDs, and sensitive data before taking screenshots; abort capture if a mask selector fails to match.
+- **Viewports & Zoom (`sizes`)**: `sizes` are CSS viewports, not physical monitors; non-100% browser zoom requires a dedicated scenario (device pixel ratio is not zoom).
+- **Minimal Allowed Regions (`allow`)**: Whitelist only narrow expected change regions—never whole-page containers; element structure, alignment (`align`), overflow (`fit`), and computed styles (`css`) remain independently asserted.
+- **Counterexample States**: Cover empty lists, dense rows, long-text truncation, pagination, permission differences, create/edit/prefill/reopen form flows, and small-screen modal actions.
 
-## 3. 执行、审查与结单
+## 3. Execution, Review & Completion
 
-1. 改动前采集 `before` 基线（改动前采集不计为验收通过，同任务同配置不覆盖已有基线）。
-2. 实施改动并确认目标运行环境已加载最新版本后，采集 `after` 基线，同时检查运行期间的控制台错误、未捕获异常与失败 HTTP 请求。
-3. 逐视口查看原始截图与差异图，从**可读性、视觉层次、交互直觉、非目标区域零漂移、未覆盖范围**五个维度出具脱敏视觉审查结论；无视觉能力时保留 `unverified`，严禁仅凭 CSS 源码或自动像素比对宣称视觉全面通过。
-4. 将脱敏审查报告通过 `agent-harness evidence` 以 `--level 5 --proof <report>` 提交，完成独立盲审后结单。
+1. Capture `before` baselines prior to edits (pre-change captures never count as passed acceptance and never overwrite existing baselines for the same configuration).
+2. After edits and verifying the target runtime serves the updated build, capture `after` baselines and inspect console errors, uncaught exceptions, and failed HTTP requests.
+3. Inspect raw screenshots and diffs across viewports along five axes: **readability, visual hierarchy, UX consistency, zero unintended drift, and uncovered scope**. Keep `unverified` if visual inspection is unavailable; never claim full visual acceptance from CSS inspection or pixel diffing alone.
+4. Submit the redacted visual review via `agent-harness evidence --level 5 --proof <report>` and complete blind review before `finish`.
