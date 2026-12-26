@@ -7,7 +7,8 @@
     "limits": "适用于向后兼容的增量发布；全量停机迁移场景需单独核对迁移脚本。",
     "sources": ["common-engineering-practice"],
     "status": "verified",
-    "checked": "2026-01-01",
+    "checked": "2026-12-01",
+    "expires": "2028-12-31",
     "profiles": ["fix"]
   },
   {
@@ -18,7 +19,8 @@
     "limits": "仅修改纯注释或无关文档时可按实际跟踪文件范围判定。",
     "sources": ["common-engineering-practice"],
     "status": "verified",
-    "checked": "2026-01-01",
+    "checked": "2026-12-01",
+    "expires": "2028-12-31",
     "profiles": ["fix", "release"]
   }
 ]

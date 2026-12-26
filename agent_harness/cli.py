@@ -142,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
     p_promote = sub.add_parser("promote", help="Promote a completed task into a redacted candidate knowledge card")
     p_promote.add_argument("key")
     p_promote.add_argument("--card-id")
+    p_promote.add_argument("--portable", action="store_true", help="Strip workspace, project, file hashes, and task ID for cross-project sharing")
+    p_promote.add_argument("--ttl-days", type=int, default=90, help="Expiry window in days (default: 90)")
+    p_promote.add_argument("--supersedes", help="Mark an older card ID as superseded by this new card")
     p_promote.add_argument("--dry-run", action="store_true")
 
     p_kb = sub.add_parser("knowledge", help="Search verified (and optional candidate) knowledge cards")
@@ -150,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     p_kb.add_argument("--project")
     p_kb.add_argument("--profile", action="append", dest="profiles")
     p_kb.add_argument("--include-candidates", action="store_true")
+    p_kb.add_argument("--audit", action="store_true", help="Include expired, stale, and superseded cards for review")
+    p_kb.add_argument("--project-root", help="Optional project root for checking file-hash staleness")
     p_kb.add_argument("--limit", type=int, default=5)
 
     p_clients = sub.add_parser("setup-clients", help="Generate ready-to-use MCP, Hooks, and Skill configs for clients")
@@ -328,7 +333,16 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
         elif args.cmd == "promote":
-            _print_json(experience.promote(args.key, card_id=args.card_id, dry_run=args.dry_run))
+            _print_json(
+                experience.promote(
+                    args.key,
+                    card_id=args.card_id,
+                    dry_run=args.dry_run,
+                    portable=args.portable,
+                    ttl_days=args.ttl_days,
+                    supersedes=args.supersedes,
+                )
+            )
         elif args.cmd == "knowledge":
             _print_json(
                 knowledge.search(
@@ -337,6 +351,8 @@ def main(argv: list[str] | None = None) -> int:
                     project=args.project,
                     profiles=args.profiles,
                     include_candidates=args.include_candidates,
+                    include_inactive=args.audit,
+                    project_root=Path(args.project_root) if args.project_root else None,
                     limit=args.limit,
                 )
             )

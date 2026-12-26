@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from agent_harness import experience, knowledge, tasks
 
@@ -82,14 +83,51 @@ class ExperienceLoopTests(unittest.TestCase):
         self.assertNotIn("files", cross[0])
 
         # Promote writes redacted candidate card and makes it searchable
-        promoted = experience.promote("EXP-1", card_id="rounding-edge")
+        promoted = experience.promote("EXP-1", card_id="rounding-edge", ttl_days=30)
         self.assertTrue(promoted["written"])
         cards = json.loads(Path(promoted["path"]).read_text(encoding="utf-8"))
         self.assertEqual(cards[0]["id"], "rounding-edge")
+        self.assertIn("expires", cards[0])
 
         # Searchable via knowledge.search(include_candidates=True)
-        found = knowledge.search("rounding", workspace="team-a", project="billing", include_candidates=True)
+        found = knowledge.search(
+            "rounding", workspace="team-a", project="billing", include_candidates=True, project_root=self.root
+        )
         self.assertTrue(any(c["id"] == "rounding-edge" for c in found))
+
+        # Expiry hides card from normal search, but audit (include_inactive=True) surfaces it
+        future_day = date.fromisoformat(cards[0]["expires"]).replace(year=date.fromisoformat(cards[0]["expires"]).year + 1)
+        expired_search = knowledge.search(
+            "rounding", workspace="team-a", project="billing", include_candidates=True, today=future_day
+        )
+        self.assertEqual(expired_search, [])
+        audit = knowledge.search(
+            "rounding", workspace="team-a", project="billing", include_candidates=True, include_inactive=True, today=future_day
+        )
+        self.assertEqual(audit[0]["freshness"], "expired")
+
+        # File-hash staleness when watched file changes
+        (self.root / "service.py").write_text("ok = False\n", encoding="utf-8")
+        stale_search = knowledge.search(
+            "rounding", workspace="team-a", project="billing", include_candidates=True, project_root=self.root
+        )
+        self.assertEqual(stale_search, [])
+
+        # Portable promotion strips workspace, project, file hashes, and task ID; supersedes retires old card
+        portable = experience.promote(
+            "EXP-1", card_id="rounding-edge-v2", portable=True, supersedes="rounding-edge"
+        )
+        self.assertEqual(portable["card"]["workspace"], "*")
+        self.assertEqual(portable["card"]["project"], "*")
+        self.assertEqual(portable["card"]["files"], {})
+        self.assertEqual(portable["card"]["sources"], ["redacted-task-summary"])
+        self.assertEqual(portable["superseded"]["old_id"], "rounding-edge")
+
+        # Old card is superseded and hidden; new portable card is returned
+        after = knowledge.search("rounding", include_candidates=True)
+        ids = [c["id"] for c in after]
+        self.assertIn("rounding-edge-v2", ids)
+        self.assertNotIn("rounding-edge", ids)
 
     def test_promote_redacts_urls_emails_ips_paths_and_long_ids(self):
         cleaned = experience.redact(

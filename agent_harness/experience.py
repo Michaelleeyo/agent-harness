@@ -5,9 +5,9 @@ import json
 import re
 import sqlite3
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from agent_harness import acceptance, paths, tasks
+from agent_harness import acceptance, knowledge, paths, tasks
 
 REDACT_PATTERNS = (
     (re.compile(r"https?://\S+"), "<URL>"),
@@ -187,14 +187,28 @@ def recall(
     return list(unique.values())[:limit]
 
 
-def promote(task_id: str, card_id: str | None = None, dest: Path | None = None, dry_run: bool = False) -> dict:
-    """Promote a finished, passed task into a redacted candidate knowledge card."""
+def promote(
+    task_id: str,
+    card_id: str | None = None,
+    dest: Path | None = None,
+    dry_run: bool = False,
+    portable: bool = False,
+    ttl_days: int = 90,
+    supersedes: str | None = None,
+) -> dict:
+    """Promote a finished, passed task into a redacted candidate knowledge card.
+
+    Set portable=True before cross-project sharing to strip workspace, project,
+    file hashes, and task IDs. Set supersedes=<old_card_id> to retire an outdated card.
+    """
     task = tasks.read(task_id)
     if task.get("status") != "done" or (task.get("delivery") or {}).get("verdict") != "passed":
         raise ValueError("Only finished, passed tasks can be promoted to candidate cards")
     cid = card_id or f"task-{task_id}"
     if not re.fullmatch(r"[A-Za-z0-9_-]{2,80}", cid):
         raise ValueError("Card ID must be 2-80 alphanumeric, underscore, or hyphen characters")
+    if ttl_days < 1:
+        raise ValueError("ttl_days must be >= 1")
 
     parts: list[str] = []
     recheck_info = _recheck_summary(task)
@@ -206,31 +220,58 @@ def promote(task_id: str, card_id: str | None = None, dest: Path | None = None, 
         parts.append(task.get("title") or task["requirement"][:120])
 
     claim = redact("; ".join(parts)[:360])
-    files = {
-        Path(rel).name: digest
-        for ev in (task.get("evidence") or {}).values()
-        for rel, digest in (ev.get("files") or {}).items()
-    }
-    card = {
+    now_dt = datetime.now(timezone.utc)
+    checked_str = now_dt.strftime("%Y-%m-%d")
+    expires_str = (now_dt + timedelta(days=ttl_days)).strftime("%Y-%m-%d")
+
+    if portable:
+        files: dict[str, str] = {}
+        workspace_val = "*"
+        project_val = "*"
+        sources = ["redacted-task-summary"]
+    else:
+        files = {
+            rel: digest
+            for ev in (task.get("evidence") or {}).values()
+            for rel, digest in (ev.get("files") or {}).items()
+        }
+        workspace_val = task["workspace"]
+        project_val = task["project"]
+        sources = [f"task:{task['id']}#r{task['revision']}"]
+
+    card: dict = {
         "id": cid,
-        "workspace": task["workspace"],
-        "project": task["project"],
+        "workspace": workspace_val,
+        "project": project_val,
         "claim": claim,
         "limits": redact(
             "Derived from a single completed task; re-verify when requirements or dependencies change."
         ),
-        "sources": [f"task:{task['id']}#r{task['revision']}"],
+        "sources": sources,
         "files": files,
         "status": "candidate",
-        "checked": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        "environment": task.get("env", "local"),
+        "portable": portable,
+        "checked": checked_str,
+        "expires": expires_str,
+        "environment": "any" if portable else task.get("env", "local"),
         "profiles": (task.get("acceptance") or {}).get("profiles", []),
     }
+    if supersedes:
+        card["supersedes"] = supersedes
+
     target = Path(dest) if dest else (paths.knowledge_dir() / "candidates" / "cards.json")
+    superseded_info = None
     if not dry_run:
         existing = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else []
         updated = [c for c in existing if c.get("id") != cid]
         updated.append(card)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(paths.dump(updated) + "\n", encoding="utf-8")
-    return {"card": card, "path": str(target), "written": not dry_run}
+        if supersedes:
+            superseded_info = knowledge.supersede(supersedes, cid, include_candidates=True)
+    return {
+        "card": card,
+        "path": str(target),
+        "written": not dry_run,
+        "superseded": superseded_info,
+    }

@@ -39,7 +39,7 @@ flowchart LR
 - **分级生命周期钩子**（[hooks/](hooks/README.md)）：`SessionStart` 防重复建单、`PreToolUse` 事前拦截只读越权/凭据泄露/高危命令、`Stop` 提醒未过门禁任务。
 - **最小权限 MCP 服务与一键客户端配置**（[server.py](agent_harness/server.py)、[client_config.py](agent_harness/client_config.py)）：MCP 默认纯只读，`AGENT_HARNESS_TASKS=1` 开启任务生命周期写入；`agent-harness setup-clients` 一键生成 Claude Code / Codex / Gemini / OpenCode 本地配置模板。
 - **渐进式场景规范与反合理化纪律**（[skills/dev-workflow/](skills/dev-workflow/SKILL.md)、[profiles/](profiles/)）：命中 `fix` / `release` / `sql` / `visual` 时按需注入对应规范，配合反合理化表减少跳步。
-- **知识卡检索、经验沉淀与脱敏晋升**（[knowledge.py](agent_harness/knowledge.py)、[experience.py](agent_harness/experience.py)）：建单与 `agent-harness knowledge` / `recall_lessons` 均直接检索已验证知识卡与三层历史经验；`promote` 自动脱敏 URL、邮箱、IP、绝对路径与长数字编号后再写入候选卡。
+- **知识卡检索、过期替换与可分享脱敏晋升**（[knowledge.py](agent_harness/knowledge.py)、[experience.py](agent_harness/experience.py)）：建单与 `agent-harness knowledge` / `recall_lessons` 自动检索有效知识卡并跳过已过期（`expired`）、文件变更失效（`stale`）及已替换（`superseded`）的老卡；`promote --portable --supersedes OLD_ID` 在跨项目分享前剥离工作区、项目、文件哈希与任务 ID，并自动淘汰旧卡。
 
 ---
 
