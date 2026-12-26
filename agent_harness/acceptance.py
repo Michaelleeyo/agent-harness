@@ -5,7 +5,7 @@ import hashlib
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from agent_harness import paths, recheck
+from agent_harness import impact, paths, recheck
 from agent_harness.adapters import DEFAULT_ADAPTER, ProjectAdapter, sha256_file
 
 ENVIRONMENTS = ("local", "dev", "staging", "prod")
@@ -45,13 +45,61 @@ VERDICTS = {
     "review": "REVIEW_REQUIRED",
 }
 
+READONLY_SIGNAL = re.compile(
+    r"(?i)只(?:查|看|分析|排查|解释)|只读|仅排查|不修改|不改代码|禁止修改"
+    r"|\b(?:read[- ]?only|only inspect|do not modify|don't edit|no code changes?|investigate only)\b"
+)
+NEGATED_CHANGE = re.compile(
+    r"(?i)(?:不需要|不用|不要|暂不|先不|无需|不)(?:再)?(?:部署|发布|修改|修复|新增|上线)"
+    r"|\b(?:do not|don't|no need to|never)\s+(?:deploy|release|modify|edit|fix|publish)\b"
+)
+
+
+def infer_profiles(text: str) -> list[str]:
+    """Infer acceptance profiles from verbatim requirements; read-only signals lock diagnosis."""
+    if READONLY_SIGNAL.search(text):
+        return ["diagnosis"]
+    cleaned = NEGATED_CHANGE.sub("", text)
+    result: list[str] = []
+    for pattern, key in (
+        (r"(?i)修改|修复|新增|开发|重构|支持|兼容|\b(?:fix|implement|add|refactor|update|support|compat\w*)\b", "fix"),
+        (r"(?i)部署|发布|上线|\b(?:deploy|release|publish|rollout)\b", "release"),
+        (r"(?i)配色|样式|布局|截图|视觉|页面改版|\b(?:visual|layout|styling|css|screenshot)\b", "visual"),
+        (r"(?i)\bsql\b|迁移脚本|建表|索引|数据库脚本", "sql"),
+    ):
+        if re.search(pattern, cleaned):
+            result.append(key)
+    if re.match(r"(?i)^\s*(?:查|定位|排查|解释|分析|inspect|investigate|explain|trace|audit)", cleaned) and not (
+        set(result) & {"fix", "release"}
+    ):
+        return ["diagnosis"]
+    return result or ["diagnosis"]
+
+
+def infer_intent(text: str) -> str:
+    """Infer top-level intent ('diagnosis', 'fix', or 'release') from verbatim text."""
+    profiles = infer_profiles(text)
+    if "release" in profiles:
+        return "release"
+    if set(profiles) & {"fix", "visual", "sql"}:
+        return "fix"
+    return "diagnosis"
+
 
 def plan(task: dict, options: dict, adapter: ProjectAdapter = DEFAULT_ADAPTER) -> dict:
-    """Build a deterministic acceptance plan from intent/profiles and explicit requirements."""
-    intent = options.get("intent") or task.get("intent") or "diagnosis"
-    profiles = options.get("profiles") or ([intent] if intent in PROFILES else ["custom"])
-    if isinstance(profiles, str):
-        profiles = [profiles]
+    """Build a deterministic acceptance plan from intent/profiles, impact dimensions, and custom rules."""
+    explicit_profiles = options.get("profiles")
+    if explicit_profiles:
+        profiles = [explicit_profiles] if isinstance(explicit_profiles, str) else list(explicit_profiles)
+    elif options.get("intent") in PROFILES:
+        inferred = infer_profiles(task["requirement"])
+        profiles = [options["intent"]]
+        if options["intent"] != "diagnosis":
+            for extra in inferred:
+                if extra in ("visual", "sql") and extra not in profiles:
+                    profiles.append(extra)
+    else:
+        profiles = infer_profiles(task["requirement"])
 
     criteria: dict[str, str] = {}
     levels: dict[str, int] = {}
@@ -62,6 +110,17 @@ def plan(task: dict, options: dict, adapter: ProjectAdapter = DEFAULT_ADAPTER) -
             criteria[label] = CRITERIA[label]
         for label, lvl in MIN_LEVELS.get(prof, {}).items():
             levels[label] = max(levels.get(label, 0), lvl)
+
+    decisions, biz_checks, biz_levels = impact.build(
+        task["requirement"],
+        profiles,
+        channel=options.get("channel"),
+        explicit=options.get("impact"),
+        local=task.get("env", "local") == "local",
+    )
+    for label, expected in biz_checks.items():
+        criteria.setdefault(label, expected)
+        levels[label] = max(levels.get(label, 0), biz_levels[label])
 
     for item in options.get("require") or []:
         label, sep, expected = item.partition("=")
@@ -91,6 +150,8 @@ def plan(task: dict, options: dict, adapter: ProjectAdapter = DEFAULT_ADAPTER) -
 
     return {
         "profiles": list(dict.fromkeys(profiles)),
+        "decisions": decisions,
+        "business_checks": list(biz_checks),
         "criteria": criteria,
         "levels": levels,
         "allowed": allowed,
@@ -256,6 +317,7 @@ def evaluate(
         "changes": changes,
         "baseline_available": baseline is not None,
         "review_packet": review_packet,
+        "recovery": impact.recovery(rows),
         "reasons": reasons,
         "todo": todo + reasons,
     }
@@ -291,6 +353,12 @@ def render(report: dict) -> str:
     ]
     if report["criteria"].get("allowed"):
         lines.append("- Allowed files: " + ", ".join(f"`{_cell(p)}`" for p in report["criteria"]["allowed"]))
+    if report["criteria"].get("decisions"):
+        lines += ["", "## Pre-Implementation Decisions (Impact Dimensions)", ""]
+        for dim, decision in report["criteria"]["decisions"].items():
+            lines.append(f"- `{_cell(dim)}`: {_cell(decision)}")
+    if report.get("recovery"):
+        lines.append(f"- Recovery guidance: {_cell(report['recovery'])}")
     if report.get("frozen"):
         lines.append("- Snapshot: Frozen delivery report at completion")
 

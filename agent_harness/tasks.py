@@ -154,7 +154,9 @@ def update(key: str, action: str, revision: int = 0, adapter: ProjectAdapter = D
             if env not in acceptance.ENVIRONMENTS:
                 raise ValueError(f"Unknown environment: {env}")
             req = required(opts.get("requirement", ""))
-            intent = opts.get("intent") or "diagnosis"
+            intent = opts.get("intent") or acceptance.infer_intent(req)
+            if acceptance.READONLY_SIGNAL.search(req):
+                intent = "diagnosis"
             t = {
                 "id": key,
                 "status": "active",
@@ -168,7 +170,10 @@ def update(key: str, action: str, revision: int = 0, adapter: ProjectAdapter = D
                 "requests": [required(opts.get("raw_request") or req)],
                 "superseded": [],
                 "preserve": required(opts.get("preserve") or "Preserve all existing behavior outside requested scope"),
-                "scope": required(opts.get("scope") or ("Read-only analysis" if intent == "diagnosis" else "Scoped modification")),
+                "scope": required(
+                    opts.get("scope")
+                    or ("Read-only analysis (auto-locked)" if intent == "diagnosis" else "Scoped modification")
+                ),
                 "title": " ".join(req.split())[:80],
                 "evidence": {},
             }
@@ -197,8 +202,12 @@ def update(key: str, action: str, revision: int = 0, adapter: ProjectAdapter = D
                 t["title"] = " ".join(t["requirement"].split())[:80]
                 if opts.get("intent"):
                     t["intent"] = opts["intent"]
+                elif acceptance.READONLY_SIGNAL.search(t["requirement"]):
+                    t["intent"] = "diagnosis"
                 if opts.get("scope"):
                     t["scope"] = required(opts["scope"])
+                elif t["intent"] == "diagnosis":
+                    t["scope"] = "Read-only analysis (auto-locked)"
                 if opts.get("preserve"):
                     t["preserve"] = required(opts["preserve"])
                 t["evidence"] = {}

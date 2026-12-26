@@ -35,8 +35,8 @@ def main() -> int:
         os.environ["AGENT_HARNESS_DB"] = str(tmp_path / "state.sqlite")
         os.environ["AGENT_HARNESS_KNOWLEDGE"] = str(tmp_path / "knowledge")
 
-        # 1. Start task and lock baseline snapshot
-        banner(1, "Start task and lock baseline snapshot")
+        # 1. Start task (intent & impact dimensions auto-inferred!) and lock baseline snapshot
+        banner(1, "Start task (auto-infer intent & impact dimensions) and lock baseline snapshot")
         task = tasks.update(
             "DEMO-01",
             "new",
@@ -44,12 +44,16 @@ def main() -> int:
             project_root=str(project_dir),
             workspace="demo",
             project="order-service",
-            intent="fix",
             requirement="支持多附件保存，同时兼容历史单附件数据",
             allow_file=["app.py", "test_app.py"],
         )
         loaded_profiles = list(guidance.instructions(task["acceptance"]))
-        print(f"Created task {task['id']} r{task['revision']} | loaded profiles: {len(loaded_profiles)}")
+        decisions = list(task["acceptance"]["decisions"].keys())
+        required_items = list(task["acceptance"]["criteria"].keys())
+        print(
+            f"Created task {task['id']} r{task['revision']} | inferred intent={task['intent']} "
+            f"| impact dimensions={decisions} | loaded profiles={len(loaded_profiles)}"
+        )
 
         # 2. Primary agent only implements multi-attachment and forgets legacy single-attachment!
         banner(2, "Primary agent implements partial fix and passes self-checks")
@@ -82,7 +86,7 @@ def main() -> int:
         proof1.write_text(run1.stdout + run1.stderr, encoding="utf-8")
 
         rev = task["revision"]
-        for label in ("source", "regression", "scenario"):
+        for label in required_items:
             updated = tasks.update(
                 "DEMO-01",
                 "progress",
@@ -163,7 +167,7 @@ def main() -> int:
         proof2 = tmp_path / "test_run_2.log"
         proof2.write_text(run2.stdout + run2.stderr, encoding="utf-8")
 
-        for label in ("source", "regression", "scenario"):
+        for label in required_items:
             updated = tasks.update(
                 "DEMO-01",
                 "progress",

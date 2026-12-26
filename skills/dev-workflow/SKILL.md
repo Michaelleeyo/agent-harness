@@ -15,9 +15,9 @@ description: 通用研发工作流统一入口。用于排查、缺陷修复、�
 
 ## 2 建单定界
 
-- 改动前调用 `start_task` 或 `agent-harness start`，按实际意图选择 `diagnosis` / `fix` / `release`，锁定项目起始文件快照。
+- 改动前调用 `start_task` 或 `agent-harness start`，系统会自动从原话推断意图（只读信号自动锁只读）与 9 类业务影响维度（`time`/`people`/`identity`/`form`/`write`/`external`/`lifecycle`/`ui`/`no_send`），生成实施前决策清单与业务检查项，并锁定项目起始文件快照。
+- 结合源码追踪结果按 `docs/standards/business-acceptance.md` 补全 `--impact`、决策表、反例、`--allow-file`（允许修改边界）与 `--require`（自定义验收项）；涉及页面视觉改动时同步遵守 `docs/standards/ui-acceptance.md`。
 - 需求追加或变更时调用 `revise_task` / `agent-harness revise` 并传入当前 `revision`，防止并发覆盖。
-- 按需声明 `--allow-file`（允许修改边界）与 `--require`（自定义验收项）。
 
 ## 3 实施验证
 
