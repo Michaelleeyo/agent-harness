@@ -3,10 +3,12 @@
 __all__ = [
     "acceptance",
     "adapters",
+    "client_config",
     "experience",
     "grants",
     "guidance",
     "hooks",
+    "impact",
     "paths",
     "recheck",
     "tasks",

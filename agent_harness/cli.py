@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from agent_harness import acceptance, experience, guidance, paths, tasks
+from agent_harness import acceptance, client_config, experience, guidance, impact, paths, tasks
 
 
 def _print_json(data) -> None:
@@ -25,13 +25,15 @@ def main(argv: list[str] | None = None) -> int:
     p_start.add_argument("key", help="Unique task ID")
     p_start.add_argument("root", help="Target project root directory")
     p_start.add_argument("requirement", help="Verbatim redacted requirement")
-    p_start.add_argument("--intent", choices=["diagnosis", "fix", "release"], default="fix")
+    p_start.add_argument("--intent", choices=["diagnosis", "fix", "release"], help="Auto-inferred from requirement if omitted")
     p_start.add_argument("--workspace", default="default")
     p_start.add_argument("--project")
     p_start.add_argument("--env", choices=acceptance.ENVIRONMENTS, default="local")
     p_start.add_argument("--scope")
     p_start.add_argument("--preserve")
     p_start.add_argument("--profile", action="append", dest="profiles")
+    p_start.add_argument("--impact", action="append", choices=sorted(impact.RULES))
+    p_start.add_argument("--channel", choices=["write", "external"])
     p_start.add_argument("--require", action="append")
     p_start.add_argument("--allow-file", action="append")
 
@@ -43,6 +45,8 @@ def main(argv: list[str] | None = None) -> int:
     p_revise.add_argument("--intent", choices=["diagnosis", "fix", "release"])
     p_revise.add_argument("--scope")
     p_revise.add_argument("--preserve")
+    p_revise.add_argument("--impact", action="append", choices=sorted(impact.RULES))
+    p_revise.add_argument("--channel", choices=["write", "external"])
     p_revise.add_argument("--require", action="append")
     p_revise.add_argument("--allow-file", action="append")
 
@@ -96,6 +100,11 @@ def main(argv: list[str] | None = None) -> int:
     p_promote.add_argument("--card-id")
     p_promote.add_argument("--dry-run", action="store_true")
 
+    p_clients = sub.add_parser("setup-clients", help="Generate ready-to-use MCP, Hooks, and Skill configs for clients")
+    p_clients.add_argument("--dest", help="Output directory (defaults to data/clients)")
+    p_clients.add_argument("--python", dest="python_bin", help="Python executable path to embed in configs")
+    p_clients.add_argument("--enable-tasks", action="store_true", help="Include AGENT_HARNESS_TASKS=1 in MCP config")
+
     args = parser.parse_args(argv)
     try:
         if args.cmd == "init":
@@ -115,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
                 scope=args.scope,
                 preserve=args.preserve,
                 profiles=args.profiles,
+                impact=args.impact,
+                channel=args.channel,
                 require=args.require,
                 allow_file=args.allow_file,
             )
@@ -134,6 +145,8 @@ def main(argv: list[str] | None = None) -> int:
                 intent=args.intent,
                 scope=args.scope,
                 preserve=args.preserve,
+                impact=args.impact,
+                channel=args.channel,
                 require=args.require,
                 allow_file=args.allow_file,
             )
@@ -196,6 +209,14 @@ def main(argv: list[str] | None = None) -> int:
             )
         elif args.cmd == "promote":
             _print_json(experience.promote(args.key, card_id=args.card_id, dry_run=args.dry_run))
+        elif args.cmd == "setup-clients":
+            _print_json(
+                client_config.generate(
+                    dest=Path(args.dest) if args.dest else None,
+                    python_bin=args.python_bin,
+                    enable_tasks=args.enable_tasks,
+                )
+            )
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1

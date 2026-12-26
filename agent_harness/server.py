@@ -62,14 +62,16 @@ def start_task(
     task: str,
     project_root: str,
     requirement: str,
-    intent: Literal["diagnosis", "fix", "release"] = "fix",
+    intent: Optional[Literal["diagnosis", "fix", "release"]] = None,
     workspace: str = "default",
     project: Optional[str] = None,
     env: Literal["local", "dev", "staging", "prod"] = "local",
+    impact: Optional[list[str]] = None,
+    channel: Optional[Literal["write", "external"]] = None,
     require: Optional[list[str]] = None,
     allow_file: Optional[list[str]] = None,
 ) -> str:
-    """Create a task, snapshot the project baseline, and return matched profile guidance."""
+    """Create a task (auto-inferring intent & impact dimensions), snapshot baseline, and return guidance."""
     created = tasks.update(
         task,
         "new",
@@ -80,6 +82,8 @@ def start_task(
         workspace=workspace,
         project=project,
         env=env,
+        impact=impact,
+        channel=channel,
         require=require,
         allow_file=allow_file,
     )
@@ -92,6 +96,8 @@ def revise_task(
     requirement: str,
     append: bool = True,
     intent: Optional[Literal["diagnosis", "fix", "release"]] = None,
+    impact: Optional[list[str]] = None,
+    channel: Optional[Literal["write", "external"]] = None,
     require: Optional[list[str]] = None,
     allow_file: Optional[list[str]] = None,
 ) -> str:
@@ -104,6 +110,8 @@ def revise_task(
             requirement=requirement,
             append=append,
             intent=intent,
+            impact=impact,
+            channel=channel,
             require=require,
             allow_file=allow_file,
         )

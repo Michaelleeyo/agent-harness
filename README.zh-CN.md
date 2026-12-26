@@ -28,11 +28,12 @@ flowchart LR
 
 ## 核心特性
 
+- **影响维度引擎与意图自动推断**（[impact.py](agent_harness/impact.py)、[acceptance.py](agent_harness/acceptance.py)）：从原话自动推断意图（命中只读信号自动锁只读），并沿 9 类跨应用影响维度（`time`/`people`/`identity`/`form`/`write`/`external`/`lifecycle`/`ui`/`no_send`）在建单时自动逼出决策清单与业务检查项。
 - **乐观锁任务账本**（[tasks.py](agent_harness/tasks.py)）：SQLite 追加式快照 + `revision` 并发冲突拦截 + 多轮完整原话留存（`requests`）+ 凭据自动拦截。
 - **L1–L5 证据等级与自动过期**（[acceptance.py](agent_harness/acceptance.py)）：建单锁定项目文件基线；证据绑定跟踪文件与附件 SHA-256；源码或证据文件一旦变动，旧结论自动降级为 `stale`。
 - **独立盲审与严重度分级门禁**（[recheck.py](agent_harness/recheck.py)、[requirement-reviewer.md](agents/requirement-reviewer.md)）：对 `fix` / `release` 任务生成带 `digest` 的盲审数据包，校验原话逐句覆盖、反例与改动边界；仅 `critical` / `required` 阻断结单，`optional` / `nit` 留档不误杀。
 - **分级生命周期钩子**（[hooks/](hooks/README.md)）：`SessionStart` 防重复建单、`PreToolUse` 事前拦截只读越权/凭据泄露/高危命令、`Stop` 提醒未过门禁任务。
-- **最小权限 MCP 服务**（[server.py](agent_harness/server.py)）：默认纯只读；显式开启 `AGENT_HARNESS_TASKS=1` 后暴露结构化任务生命周期工具；拒绝未声明参数。
+- **最小权限 MCP 服务与一键客户端配置**（[server.py](agent_harness/server.py)、[client_config.py](agent_harness/client_config.py)）：MCP 默认纯只读，`AGENT_HARNESS_TASKS=1` 开启任务生命周期写入；`agent-harness setup-clients` 一键生成 Claude Code / Codex / Gemini / OpenCode 本地配置模板。
 - **渐进式场景规范与反合理化纪律**（[skills/dev-workflow/](skills/dev-workflow/SKILL.md)、[profiles/](profiles/)）：命中 `fix` / `release` / `sql` / `visual` 时按需注入对应规范，配合反合理化表减少跳步。
 - **知识沉淀与候选卡晋升闭环**（[experience.py](agent_harness/experience.py)）：结单自动捕获复核反例与文件线索，支持同环境 → 跨环境 → 跨项目脱敏三层召回，并可一键 `promote` 为候选知识卡。
 
@@ -76,7 +77,7 @@ python3 examples/demo-app/run_demo.py
 
 ```sh
 agent-harness init
-agent-harness start TASK-01 /path/to/repo "支持多附件保存，同时兼容历史单附件数据" --intent fix --allow-file app.py
+agent-harness start TASK-01 /path/to/repo "支持多附件保存，同时兼容历史单附件数据" --allow-file app.py
 agent-harness evidence TASK-01 1 regression passed "pytest 12 passed" "pytest" --level 3 --proof /tmp/test.log --watch app.py
 agent-harness recheck TASK-01
 agent-harness recheck TASK-01 --revision 2 --file review.json
@@ -84,6 +85,7 @@ agent-harness finish TASK-01 3
 agent-harness accept TASK-01 --markdown --at-finish
 agent-harness lessons default my-repo --related
 agent-harness promote TASK-01 --dry-run
+agent-harness setup-clients --enable-tasks
 ```
 
 ### 可选 MCP 服务
@@ -108,7 +110,8 @@ AGENT_HARNESS_TASKS=1 python3 -m agent_harness.server
 | [profiles/](profiles/) | 按命中场景动态注入的工程规范（`debugging` / `frontend` / `sql` / `visual`） |
 | [skills/](skills/dev-workflow/SKILL.md) | 遵循 `agentskills.io` 结构的统一研发工作流 Skill |
 | [examples/demo-app/](examples/demo-app/) | 零依赖迷你示例项目与端到端反例演练脚本 |
-| [specs/](specs/01-vision.md) | 愿景、需求矩阵、架构与四阶段工作流规格 |
+| [specs/](specs/01-vision.md) | 愿景、需求、架构、四阶段工作流与[需求追踪矩阵](specs/05-traceability.md) |
+| [docs/standards/](docs/standards/business-acceptance.md) | 平台无关的[业务验收规范](docs/standards/business-acceptance.md)与[页面功能及视觉验收规范](docs/standards/ui-acceptance.md) |
 | [docs/adr/](docs/adr/) | 核心架构决策记录（ADR-001 ~ ADR-003） |
 | [tests/](tests/) | 隔离单元测试套件（乐观锁、自动过期、盲审门禁、钩子、经验闭环） |
 

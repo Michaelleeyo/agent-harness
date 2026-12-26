@@ -28,11 +28,12 @@ flowchart LR
 
 ## Key Capabilities
 
+- **Impact Dimension Engine & Auto Intent Inference** ([impact.py](agent_harness/impact.py), [acceptance.py](agent_harness/acceptance.py)): Automatically infers intent (`diagnosis` / `fix` / `release`—locking read-only scope on read-only cues) and derives pre-implementation decisions + business checks across 9 cross-application dimensions (`time`, `people`, `identity`, `form`, `write`, `external`, `lifecycle`, `ui`, `no_send`).
 - **Optimistic-Locked Task Ledger** ([tasks.py](agent_harness/tasks.py)): Append-only SQLite snapshots with `revision` conflict checks, verbatim multi-turn request retention (`requests`), and automatic credential redaction blocking.
 - **L1–L5 Evidence Levels & Auto-Staleness** ([acceptance.py](agent_harness/acceptance.py)): Captures a SHA-256 project baseline at task creation and binds evidence to watched source files and proof artifacts. Any subsequent source or proof modification automatically downgrades prior checks to `stale`.
 - **Independent Blind Review Gate** ([recheck.py](agent_harness/recheck.py), [requirement-reviewer.md](agents/requirement-reviewer.md)): Generates a digest-bound review packet for `fix` / `release` tasks enforcing clause-by-clause coverage, counterexamples, and scope checks. Only `critical` / `required` findings block completion; `optional` / `nit` notes are preserved without false-positive blocks.
 - **Tiered Lifecycle Hooks** ([hooks/](hooks/README.md)): `SessionStart` surfaces open tasks to prevent duplicates, `PreToolUse` blocks read-only scope violations, secret leaks, and destructive shell commands (`exit 2`), and `Stop` flags unfinished gates.
-- **Least-Privilege MCP Server** ([server.py](agent_harness/server.py)): Read-only by default; setting `AGENT_HARNESS_TASKS=1` enables structured local task lifecycle tools; undeclared tool arguments are rejected.
+- **Least-Privilege MCP Server & Client Setup Generator** ([server.py](agent_harness/server.py), [client_config.py](agent_harness/client_config.py)): Read-only by default (`AGENT_HARNESS_TASKS=1` enables local task lifecycle tools); `agent-harness setup-clients` generates ready-to-use local MCP, Hooks, and Skill configs for Claude Code, Codex, Gemini, and OpenCode.
 - **Progressive Profile Disclosure & Anti-Rationalization** ([skills/dev-workflow/](skills/dev-workflow/SKILL.md), [profiles/](profiles/)): Dynamically injects scenario guidance (`debugging`, `frontend`, `sql`, `visual`) only when matched, paired with an anti-rationalization table.
 - **Experience Capture & Knowledge Promotion** ([experience.py](agent_harness/experience.py)): Automatically captures blind-review counterexamples and changed files on frozen completion, supports tiered recall (`exact` → `other_env` → redacted `cross_project`), and promotes tasks into candidate knowledge cards via `promote`.
 
@@ -76,7 +77,7 @@ python3 examples/demo-app/run_demo.py
 
 ```sh
 agent-harness init
-agent-harness start TASK-01 /path/to/repo "Support multi-attachment saving; preserve legacy single-attachment compatibility" --intent fix --allow-file app.py
+agent-harness start TASK-01 /path/to/repo "Support multi-attachment saving; preserve legacy single-attachment compatibility" --allow-file app.py
 agent-harness evidence TASK-01 1 regression passed "pytest 12 passed" "pytest" --level 3 --proof /tmp/test.log --watch app.py
 agent-harness recheck TASK-01
 agent-harness recheck TASK-01 --revision 2 --file review.json
@@ -84,6 +85,7 @@ agent-harness finish TASK-01 3
 agent-harness accept TASK-01 --markdown --at-finish
 agent-harness lessons default my-repo --related
 agent-harness promote TASK-01 --dry-run
+agent-harness setup-clients --enable-tasks
 ```
 
 ### Optional MCP Server
@@ -108,7 +110,8 @@ AGENT_HARNESS_TASKS=1 python3 -m agent_harness.server
 | [profiles/](profiles/) | On-demand engineering profiles (`debugging`, `frontend`, `sql`, `visual`) |
 | [skills/](skills/dev-workflow/SKILL.md) | Unified `agentskills.io`-structured development workflow skill |
 | [examples/demo-app/](examples/demo-app/) | Zero-dependency sample project and proof-by-failure walkthrough |
-| [specs/](specs/01-vision.md) | Vision, requirements matrix, architecture, and 4-stage workflow specs |
+| [specs/](specs/01-vision.md) | Vision, requirements, architecture, 4-stage workflow, and [traceability matrix](specs/05-traceability.md) |
+| [docs/standards/](docs/standards/business-acceptance.md) | Platform-agnostic [business acceptance](docs/standards/business-acceptance.md) and [UI/visual acceptance](docs/standards/ui-acceptance.md) standards |
 | [docs/adr/](docs/adr/) | Architecture Decision Records (ADR-001 ~ ADR-003) |
 | [tests/](tests/) | Isolated unit test suite (locks, staleness, blind review gate, hooks, experience loop) |
 
