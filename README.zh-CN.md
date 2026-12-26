@@ -28,6 +28,10 @@ flowchart LR
 
 ## 核心特性
 
+- **四类专家专业分工**（[agents/](agents/)）：拆分为[需求拆解与澄清专家](agents/requirement-analyst.md)、[缺陷排查与根因定位专家](agents/bug-investigator.md)、[页面功能与视觉验收专家](agents/ui-auditor.md)与[独立盲审复核专家](agents/requirement-reviewer.md)，由统一工作流编排协作。
+- **需求澄清硬门禁（未定不许开工）**（[clarify.py](agent_harness/clarify.py)、[hooks.py](agent_harness/hooks.py)）：范围、角色/操作主体、验收标准或未决问题确认前，`PreToolUse` 直接阻断代码修改，且禁止结单。
+- **机器验收执行器与防伪机制**（[runner.py](agent_harness/runner.py)）：通过 `verify` / `verify-suite` 自动运行项目 `.agent-harness/cases.json` 用例并生成带 `case_sha256` 的证据记录；`scenario/*` 禁止自报通过，且用例变更后旧证据自动失效（`stale`）。
+- **续办与跨会话交接**（[tasks.py](agent_harness/tasks.py)）：原生支持 `pause` / `block` / `resume` / `handoff` 命令与 MCP 工具，恢复时自动检测暂停期间的离线文件改动，并输出机器核验的交接单。
 - **影响维度引擎与意图自动推断**（[impact.py](agent_harness/impact.py)、[acceptance.py](agent_harness/acceptance.py)）：从原话自动推断意图（命中只读信号自动锁只读），并沿 9 类跨应用影响维度（`time`/`people`/`identity`/`form`/`write`/`external`/`lifecycle`/`ui`/`no_send`）在建单时自动逼出决策清单与业务检查项。
 - **乐观锁任务账本**（[tasks.py](agent_harness/tasks.py)）：SQLite 追加式快照 + `revision` 并发冲突拦截 + 多轮完整原话留存（`requests`）+ 凭据自动拦截。
 - **L1–L5 证据等级与自动过期**（[acceptance.py](agent_harness/acceptance.py)）：建单锁定项目文件基线；证据绑定跟踪文件与附件 SHA-256；源码或证据文件一旦变动，旧结论自动降级为 `stale`。
@@ -77,13 +81,14 @@ python3 examples/demo-app/run_demo.py
 
 ```sh
 agent-harness init
-agent-harness start TASK-01 /path/to/repo "支持多附件保存，同时兼容历史单附件数据" --allow-file app.py
-agent-harness evidence TASK-01 1 regression passed "pytest 12 passed" "pytest" --level 3 --proof /tmp/test.log --watch app.py
+agent-harness start TASK-01 /path/to/repo "支持多附件保存，同时兼容历史单附件数据" --scenario unit_tests --clarify-first --allow-file app.py
+agent-harness clarify TASK-01 1 --confirm-scope --actors order-editor --confirm-criteria
+agent-harness verify-suite TASK-01
+agent-harness pause TASK-01 3 --note "暂停交接" --next "下轮完成独立盲审"
+agent-harness handoff TASK-01 --markdown
+agent-harness resume TASK-01 4 --scope "限定修改 app.py"
 agent-harness recheck TASK-01
-agent-harness recheck TASK-01 --revision 2 --file review.json
-agent-harness finish TASK-01 3
-agent-harness accept TASK-01 --markdown --at-finish
-agent-harness lessons default my-repo --related
+agent-harness finish TASK-01 6
 agent-harness promote TASK-01 --dry-run
 agent-harness setup-clients --enable-tasks
 ```
@@ -105,7 +110,7 @@ AGENT_HARNESS_TASKS=1 python3 -m agent_harness.server
 | 目录 | 说明 |
 | --- | --- |
 | [agent_harness/](agent_harness/) | 确定性控制面核心包（任务账本、证据门禁、盲审、钩子、经验、MCP、适配器） |
-| [agents/](agents/) | 独立盲审角色规范（[requirement-reviewer.md](agents/requirement-reviewer.md)） |
+| [agents/](agents/) | 四类专业分工专家规范（[需求分析](agents/requirement-analyst.md) / [缺陷排查](agents/bug-investigator.md) / [视觉验收](agents/ui-auditor.md) / [独立盲审](agents/requirement-reviewer.md)） |
 | [hooks/](hooks/README.md) | 客户端无关的 `SessionStart` / `PreToolUse` / `Stop` 钩子 |
 | [profiles/](profiles/) | 按命中场景动态注入的工程规范（`debugging` / `frontend` / `sql` / `visual`） |
 | [skills/](skills/dev-workflow/SKILL.md) | 遵循 `agentskills.io` 结构的统一研发工作流 Skill |

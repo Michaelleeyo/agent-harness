@@ -28,6 +28,10 @@ flowchart LR
 
 ## Key Capabilities
 
+- **Specialist Role Division** ([agents/](agents/)): Separates responsibilities across 4 dedicated experts—[requirement-analyst.md](agents/requirement-analyst.md), [bug-investigator.md](agents/bug-investigator.md), [ui-auditor.md](agents/ui-auditor.md), and [requirement-reviewer.md](agents/requirement-reviewer.md)—orchestrated by a single entry skill.
+- **Pre-Code Clarification Gate** ([clarify.py](agent_harness/clarify.py), [hooks.py](agent_harness/hooks.py)): Locks editing (via `PreToolUse`) and task completion whenever scope, roles/actors, acceptance criteria, or open questions remain unresolved.
+- **Machine-Executed Verification Runner** ([runner.py](agent_harness/runner.py)): Executes registered `.agent-harness/cases.json` scenarios (`verify` / `verify-suite`) with tamper-evident SHA-256 proofs; `scenario/*` checks cannot be self-reported and automatically turn `stale` if the case definition changes.
+- **Pause, Resume & Handoff Continuity** ([tasks.py](agent_harness/tasks.py)): First-class `pause` / `block` / `resume` / `handoff` commands and MCP tools preserve checkpoints, detect offline file edits on resume, and generate machine-verified handoff briefs for fresh sessions or other models.
 - **Impact Dimension Engine & Auto Intent Inference** ([impact.py](agent_harness/impact.py), [acceptance.py](agent_harness/acceptance.py)): Automatically infers intent (`diagnosis` / `fix` / `release`—locking read-only scope on read-only cues) and derives pre-implementation decisions + business checks across 9 cross-application dimensions (`time`, `people`, `identity`, `form`, `write`, `external`, `lifecycle`, `ui`, `no_send`).
 - **Optimistic-Locked Task Ledger** ([tasks.py](agent_harness/tasks.py)): Append-only SQLite snapshots with `revision` conflict checks, verbatim multi-turn request retention (`requests`), and automatic credential redaction blocking.
 - **L1–L5 Evidence Levels & Auto-Staleness** ([acceptance.py](agent_harness/acceptance.py)): Captures a SHA-256 project baseline at task creation and binds evidence to watched source files and proof artifacts. Any subsequent source or proof modification automatically downgrades prior checks to `stale`.
@@ -77,13 +81,14 @@ python3 examples/demo-app/run_demo.py
 
 ```sh
 agent-harness init
-agent-harness start TASK-01 /path/to/repo "Support multi-attachment saving; preserve legacy single-attachment compatibility" --allow-file app.py
-agent-harness evidence TASK-01 1 regression passed "pytest 12 passed" "pytest" --level 3 --proof /tmp/test.log --watch app.py
+agent-harness start TASK-01 /path/to/repo "Support multi-attachment saving; preserve legacy single-attachment compatibility" --scenario unit_tests --clarify-first --allow-file app.py
+agent-harness clarify TASK-01 1 --confirm-scope --actors order-editor --confirm-criteria
+agent-harness verify-suite TASK-01
+agent-harness pause TASK-01 3 --note "Handing off" --next "Run blind review"
+agent-harness handoff TASK-01 --markdown
+agent-harness resume TASK-01 4 --scope "Scoped modification"
 agent-harness recheck TASK-01
-agent-harness recheck TASK-01 --revision 2 --file review.json
-agent-harness finish TASK-01 3
-agent-harness accept TASK-01 --markdown --at-finish
-agent-harness lessons default my-repo --related
+agent-harness finish TASK-01 6
 agent-harness promote TASK-01 --dry-run
 agent-harness setup-clients --enable-tasks
 ```
@@ -105,7 +110,7 @@ AGENT_HARNESS_TASKS=1 python3 -m agent_harness.server
 | Path | Description |
 | --- | --- |
 | [agent_harness/](agent_harness/) | Deterministic control-plane package (ledger, acceptance, blind review, hooks, experience, MCP, adapters) |
-| [agents/](agents/) | Independent blind reviewer role specification ([requirement-reviewer.md](agents/requirement-reviewer.md)) |
+| [agents/](agents/) | 4 specialist role definitions ([analyst](agents/requirement-analyst.md), [investigator](agents/bug-investigator.md), [ui-auditor](agents/ui-auditor.md), [reviewer](agents/requirement-reviewer.md)) |
 | [hooks/](hooks/README.md) | Client-agnostic `SessionStart`, `PreToolUse`, and `Stop` hooks |
 | [profiles/](profiles/) | On-demand engineering profiles (`debugging`, `frontend`, `sql`, `visual`) |
 | [skills/](skills/dev-workflow/SKILL.md) | Unified `agentskills.io`-structured development workflow skill |

@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from agent_harness import acceptance, client_config, experience, guidance, impact, paths, tasks
+from agent_harness import acceptance, client_config, experience, guidance, impact, paths, runner, tasks
 
 
 def _print_json(data) -> None:
@@ -34,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     p_start.add_argument("--profile", action="append", dest="profiles")
     p_start.add_argument("--impact", action="append", choices=sorted(impact.RULES))
     p_start.add_argument("--channel", choices=["write", "external"])
+    p_start.add_argument("--scenario", action="append")
+    p_start.add_argument("--clarify-first", action="store_true", help="Lock coding edits until scope/actors/criteria are confirmed")
+    p_start.add_argument("--question", action="append", dest="open_questions", help="Open clarification question to resolve before coding")
+    p_start.add_argument("--actors", help="Confirmed roles/actors for this task")
     p_start.add_argument("--require", action="append")
     p_start.add_argument("--allow-file", action="append")
 
@@ -47,8 +51,48 @@ def main(argv: list[str] | None = None) -> int:
     p_revise.add_argument("--preserve")
     p_revise.add_argument("--impact", action="append", choices=sorted(impact.RULES))
     p_revise.add_argument("--channel", choices=["write", "external"])
+    p_revise.add_argument("--scenario", action="append")
     p_revise.add_argument("--require", action="append")
     p_revise.add_argument("--allow-file", action="append")
+
+    p_clarify = sub.add_parser("clarify", help="Confirm scope, actors, criteria, and answer open questions")
+    p_clarify.add_argument("key")
+    p_clarify.add_argument("revision", type=int)
+    p_clarify.add_argument("--confirm-scope", action="store_true")
+    p_clarify.add_argument("--actors")
+    p_clarify.add_argument("--confirm-criteria", action="store_true")
+    p_clarify.add_argument("--answer", action="append", help="Question=Answer pair")
+    p_clarify.add_argument("--note", default="Updated requirement clarification")
+    p_clarify.add_argument("--next", default="Proceed with scoped implementation")
+
+    p_verify = sub.add_parser("verify", help="Run a registered machine verification case and attach tamper-evident proof")
+    p_verify.add_argument("key")
+    p_verify.add_argument("case")
+    p_verify.add_argument("--cases", dest="cases_file")
+    p_verify.add_argument("--verified-env", choices=acceptance.ENVIRONMENTS, default="local")
+
+    p_suite = sub.add_parser("verify-suite", help="Run all registered scenarios on a task sequentially (fail-fast)")
+    p_suite.add_argument("key")
+    p_suite.add_argument("--cases", dest="cases_file")
+    p_suite.add_argument("--verified-env", choices=acceptance.ENVIRONMENTS, default="local")
+
+    for act, help_txt in (("pause", "Pause an active task with a resumable checkpoint"), ("block", "Mark an active task blocked with reason and next step")):
+        p_act = sub.add_parser(act, help=help_txt)
+        p_act.add_argument("key")
+        p_act.add_argument("revision", type=int)
+        p_act.add_argument("--note", required=True)
+        p_act.add_argument("--next", required=True)
+
+    p_resume = sub.add_parser("resume", help="Resume a paused or blocked task and detect offline file changes")
+    p_resume.add_argument("key")
+    p_resume.add_argument("revision", type=int)
+    p_resume.add_argument("--scope")
+    p_resume.add_argument("--note", default="Resumed task")
+    p_resume.add_argument("--next", default="Re-check status and continue")
+
+    p_handoff = sub.add_parser("handoff", help="Generate a verified handoff brief for a new session or model")
+    p_handoff.add_argument("key")
+    p_handoff.add_argument("--markdown", action="store_true")
 
     p_ev = sub.add_parser("evidence", help="Record verification evidence for a criterion")
     p_ev.add_argument("key")
@@ -126,6 +170,10 @@ def main(argv: list[str] | None = None) -> int:
                 profiles=args.profiles,
                 impact=args.impact,
                 channel=args.channel,
+                scenario=args.scenario,
+                require_clarification=args.clarify_first,
+                open_questions=args.open_questions,
+                actors=args.actors,
                 require=args.require,
                 allow_file=args.allow_file,
             )
@@ -147,10 +195,61 @@ def main(argv: list[str] | None = None) -> int:
                 preserve=args.preserve,
                 impact=args.impact,
                 channel=args.channel,
+                scenario=args.scenario,
                 require=args.require,
                 allow_file=args.allow_file,
             )
             _print_json(task)
+        elif args.cmd == "clarify":
+            answers: dict[str, str] = {}
+            for pair in args.answer or []:
+                q, sep, a = pair.partition("=")
+                if not sep or not q.strip() or not a.strip():
+                    raise ValueError("--answer must use 'question=answer' format")
+                answers[q.strip()] = a.strip()
+            task = tasks.update(
+                args.key,
+                "progress",
+                args.revision,
+                clarify={
+                    "scope_confirmed": True if args.confirm_scope else None,
+                    "actors": args.actors,
+                    "criteria_confirmed": True if args.confirm_criteria else None,
+                    "answers": answers,
+                },
+                note=args.note,
+                next=args.next,
+            )
+            _print_json(task)
+        elif args.cmd == "verify":
+            _print_json(
+                runner.run_case(
+                    args.key,
+                    args.case,
+                    cases_file=Path(args.cases_file) if args.cases_file else None,
+                    verified_env=args.verified_env,
+                )
+            )
+        elif args.cmd == "verify-suite":
+            _print_json(
+                runner.run_suite(
+                    args.key,
+                    cases_file=Path(args.cases_file) if args.cases_file else None,
+                    verified_env=args.verified_env,
+                )
+            )
+        elif args.cmd in ("pause", "block"):
+            _print_json(tasks.update(args.key, args.cmd, args.revision, note=args.note, next=args.next))
+        elif args.cmd == "resume":
+            _print_json(
+                tasks.update(args.key, "resume", args.revision, scope=args.scope, note=args.note, next=args.next)
+            )
+        elif args.cmd == "handoff":
+            pkt = tasks.handoff(args.key)
+            if args.markdown:
+                print(tasks.render_handoff(pkt))
+            else:
+                _print_json(pkt)
         elif args.cmd == "evidence":
             task = tasks.update(
                 args.key,

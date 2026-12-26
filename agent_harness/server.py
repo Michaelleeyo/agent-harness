@@ -5,7 +5,7 @@ import os
 from typing import Literal, Optional
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from agent_harness import acceptance, experience, guidance, paths, tasks
+from agent_harness import acceptance, experience, guidance, paths, runner, tasks
 
 
 class StrictServer(FastMCP):
@@ -58,6 +58,13 @@ def recall_lessons(
     )
 
 
+@server.tool(annotations=READONLY)
+def handoff_task(task: str, markdown: bool = False) -> str:
+    """Return a machine-verified handoff brief for resuming a task in a fresh session."""
+    pkt = tasks.handoff(task)
+    return tasks.render_handoff(pkt) if markdown else paths.dump(pkt)
+
+
 def start_task(
     task: str,
     project_root: str,
@@ -68,6 +75,10 @@ def start_task(
     env: Literal["local", "dev", "staging", "prod"] = "local",
     impact: Optional[list[str]] = None,
     channel: Optional[Literal["write", "external"]] = None,
+    scenario: Optional[list[str]] = None,
+    require_clarification: bool = False,
+    open_questions: Optional[list[str]] = None,
+    actors: Optional[str] = None,
     require: Optional[list[str]] = None,
     allow_file: Optional[list[str]] = None,
 ) -> str:
@@ -84,10 +95,73 @@ def start_task(
         env=env,
         impact=impact,
         channel=channel,
+        scenario=scenario,
+        require_clarification=require_clarification,
+        open_questions=open_questions,
+        actors=actors,
         require=require,
         allow_file=allow_file,
     )
     return paths.dump({"task": created, "guidance": list(guidance.instructions(created["acceptance"]))})
+
+
+def resolve_clarification(
+    task: str,
+    revision: int,
+    scope_confirmed: Optional[bool] = None,
+    actors: Optional[str] = None,
+    criteria_confirmed: Optional[bool] = None,
+    answers: Optional[dict[str, str]] = None,
+) -> str:
+    """Confirm scope, actors, acceptance criteria, and resolve open clarification questions."""
+    return paths.dump(
+        tasks.update(
+            task,
+            "progress",
+            revision,
+            clarify={
+                "scope_confirmed": scope_confirmed,
+                "actors": actors,
+                "criteria_confirmed": criteria_confirmed,
+                "answers": answers or {},
+            },
+            note="Resolved requirement clarification",
+            next="Proceed with implementation",
+        )
+    )
+
+
+def run_verification(
+    task: str,
+    case: Optional[str] = None,
+    verified_env: Literal["local", "dev", "staging", "prod"] = "local",
+) -> str:
+    """Execute one registered verification case (or the full suite when case is omitted)."""
+    if case:
+        return paths.dump(runner.run_case(task, case, verified_env=verified_env))
+    return paths.dump(runner.run_suite(task, verified_env=verified_env))
+
+
+def pause_task(
+    task: str,
+    revision: int,
+    note: str,
+    next_step: str,
+    blocked: bool = False,
+) -> str:
+    """Pause or block an active task with a verified checkpoint."""
+    return paths.dump(tasks.update(task, "block" if blocked else "pause", revision, note=note, next=next_step))
+
+
+def resume_task(
+    task: str,
+    revision: int,
+    scope: Optional[str] = None,
+    note: str = "Resumed task",
+    next_step: str = "Re-check status and continue",
+) -> str:
+    """Resume a paused or blocked task and inspect any offline file changes."""
+    return paths.dump(tasks.update(task, "resume", revision, scope=scope, note=note, next=next_step))
 
 
 def revise_task(
@@ -178,7 +252,17 @@ def finish_task(task: str, revision: int, note: str = "Verified and completed") 
 
 
 if os.environ.get("AGENT_HARNESS_TASKS") == "1":
-    for fn in (start_task, revise_task, submit_evidence, submit_review, finish_task):
+    for fn in (
+        start_task,
+        revise_task,
+        resolve_clarification,
+        submit_evidence,
+        run_verification,
+        submit_review,
+        pause_task,
+        resume_task,
+        finish_task,
+    ):
         server.tool(annotations=WRITE_LOCAL)(fn)
 
 

@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from agent_harness import impact, paths, recheck
+from agent_harness import clarify, impact, paths, recheck
 from agent_harness.adapters import DEFAULT_ADAPTER, ProjectAdapter, sha256_file
 
 ENVIRONMENTS = ("local", "dev", "staging", "prod")
@@ -122,6 +123,14 @@ def plan(task: dict, options: dict, adapter: ProjectAdapter = DEFAULT_ADAPTER) -
         criteria.setdefault(label, expected)
         levels[label] = max(levels.get(label, 0), biz_levels[label])
 
+    scenarios = list(dict.fromkeys(options.get("scenario") or []))
+    for name in scenarios:
+        if not isinstance(name, str) or not re.fullmatch(r"[\w.-]{1,80}", name):
+            raise ValueError(f"Invalid scenario name: {name}")
+        label = f"scenario/{name}"
+        criteria.setdefault(label, "Run registered machine verification case and retain tamper-evident proof")
+        levels[label] = max(levels.get(label, 0), 3)
+
     for item in options.get("require") or []:
         label, sep, expected = item.partition("=")
         if not sep or not label.strip() or not expected.strip():
@@ -152,6 +161,7 @@ def plan(task: dict, options: dict, adapter: ProjectAdapter = DEFAULT_ADAPTER) -
         "profiles": list(dict.fromkeys(profiles)),
         "decisions": decisions,
         "business_checks": list(biz_checks),
+        "scenarios": scenarios,
         "criteria": criteria,
         "levels": levels,
         "allowed": allowed,
@@ -232,6 +242,20 @@ def evaluate(
             if not proof_file.is_file() or sha256_file(proof_file) != ev["proof"]["sha256"]:
                 notes.append("Proof artifact missing or modified after recording")
 
+        if label.startswith("scenario/") and state == "passed" and not notes:
+            from agent_harness import runner
+
+            case_name = label[len("scenario/") :]
+            cases_file = Path(task["project_root"]) / ".agent-harness" / "cases.json"
+            if cases_file.is_file():
+                try:
+                    cases = runner.load_cases(Path(task["project_root"]))
+                    record = json.loads(Path(ev["proof"]["path"]).read_text(encoding="utf-8"))
+                    if record.get("case") != case_name or record.get("case_sha256") != runner.case_digest(cases[case_name]):
+                        notes.append("Verification case definition changed; re-run verify")
+                except (KeyError, OSError, ValueError, TypeError):
+                    notes.append("Runner proof record missing or invalid; re-run verify")
+
         if changed.get(label):
             notes.append("Tracked source files changed after verification")
 
@@ -273,6 +297,8 @@ def evaluate(
         )
 
     rows.extend(adapter.static_probes(task, config.get("probes") or []))
+
+    reasons.extend(clarify.pending_reasons(task))
 
     review_packet = None
     if set(config["profiles"]) & {"fix", "release"}:

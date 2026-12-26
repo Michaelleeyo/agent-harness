@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from agent_harness import acceptance, paths, tasks
+from agent_harness import acceptance, clarify, paths, tasks
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit"}
 DANGEROUS_BASH = re.compile(
@@ -63,6 +63,13 @@ def pre_tool_use(payload: dict, strict: bool = False) -> tuple[str, str]:
                     return (
                         "block",
                         f"[agent-harness] Task '{task['id']}' is read-only; editing {raw_path} is blocked.",
+                    )
+                pending_clarify = clarify.pending_reasons(task)
+                if pending_clarify:
+                    return (
+                        "block",
+                        f"[agent-harness] Task '{task['id']}' has an unresolved clarification gate "
+                        f"({'; '.join(pending_clarify[:2])}); confirm scope, actors, and criteria before editing {raw_path}.",
                     )
             return "allow", ""
         if _is_within(target, paths.BASE):

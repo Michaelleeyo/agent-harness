@@ -7,7 +7,7 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
-from agent_harness import acceptance, paths, recheck
+from agent_harness import acceptance, clarify, paths, recheck
 from agent_harness.adapters import DEFAULT_ADAPTER, ProjectAdapter
 
 STATES = ("passed", "failed", "unverified", "na")
@@ -175,6 +175,13 @@ def update(key: str, action: str, revision: int = 0, adapter: ProjectAdapter = D
                     or ("Read-only analysis (auto-locked)" if intent == "diagnosis" else "Scoped modification")
                 ),
                 "title": " ".join(req.split())[:80],
+                "clarification": clarify.initial_state(
+                    open_questions=opts.get("open_questions"),
+                    require_clarification=bool(opts.get("require_clarification")),
+                    actors=opts.get("actors"),
+                    scope_confirmed=bool(opts.get("scope_confirmed")),
+                    criteria_confirmed=bool(opts.get("criteria_confirmed")),
+                ),
                 "evidence": {},
             }
             t["acceptance"] = acceptance.plan(t, opts, adapter)
@@ -217,6 +224,22 @@ def update(key: str, action: str, revision: int = 0, adapter: ProjectAdapter = D
                 t["scope"] = required(opts.get("scope") or "Read-only until scope is reconfirmed")
                 t["resume_changes"] = inspect(t, adapter)["changed"]
 
+        if opts.get("clarify") is not None:
+            patch = opts["clarify"]
+            if not isinstance(patch, dict):
+                raise ValueError("Clarification payload must be a dict")
+            for ans in (patch.get("answers") or {}).values():
+                required(ans)
+            if patch.get("actors"):
+                required(patch["actors"])
+            t["clarification"] = clarify.resolve(
+                t.get("clarification"),
+                scope_confirmed=patch.get("scope_confirmed"),
+                actors=patch.get("actors"),
+                criteria_confirmed=patch.get("criteria_confirmed"),
+                answers=patch.get("answers"),
+            )
+
         if opts.get("recheck") is not None:
             packet = _assess(db, t, adapter).get("review_packet")
             review = opts["recheck"]
@@ -231,6 +254,12 @@ def update(key: str, action: str, revision: int = 0, adapter: ProjectAdapter = D
         checks = opts.get("checks") or ([opts["check"]] if opts.get("check") else [])
         for item in checks:
             label, state, observed, source = (required(x) for x in item)
+            if label.startswith("scenario/"):
+                expected_case = label[len("scenario/") :]
+                if opts.get("runner_case") != expected_case:
+                    raise ValueError(
+                        "Scenario checks cannot be self-reported; run `agent-harness verify` or `verify-suite`"
+                    )
             if state not in STATES:
                 raise ValueError(f"Unknown evidence state: {state}")
             files_map: dict[str, str] = {}
@@ -284,3 +313,81 @@ def recent(workspace: str | None = None, project: str | None = None, limit: int 
     if project:
         rows = [r for r in rows if r["project"] == project]
     return sorted(rows, key=lambda r: (r["updated"], r["id"]), reverse=True)[:limit]
+
+
+def handoff(key: str, adapter: ProjectAdapter = DEFAULT_ADAPTER) -> dict:
+    """Build a structured, machine-verified handoff brief for resuming across sessions or models."""
+    task = read(key, adapter=adapter)
+    rep = report(key, adapter=adapter)
+    passed = [i["label"] for i in rep["items"] if i["state"] == "passed"]
+    remaining = [
+        {"label": i["label"], "state": i["state"], "notes": i["notes"]}
+        for i in rep["items"]
+        if i["state"] not in ("passed", "na")
+    ]
+    if task["status"] in ("paused", "blocked"):
+        recommended = f"agent-harness resume {task['id']} {task['revision']} --scope 'Reconfirmed scope'"
+    elif clarify.pending_reasons(task):
+        recommended = f"agent-harness clarify {task['id']} {task['revision']} --confirm-scope --actors '<roles>' --confirm-criteria"
+    elif remaining:
+        recommended = f"agent-harness accept {task['id']} --markdown"
+    elif rep.get("ready_to_finish"):
+        recommended = f"agent-harness finish {task['id']} {task['revision']}"
+    else:
+        recommended = f"agent-harness recheck {task['id']}"
+
+    return {
+        "id": task["id"],
+        "revision": task["revision"],
+        "status": task["status"],
+        "workspace": task["workspace"],
+        "project": task["project"],
+        "project_root": task["project_root"],
+        "env": task["env"],
+        "intent": task["intent"],
+        "scope": task["scope"],
+        "requests": task.get("requests") or [task["requirement"]],
+        "clarification": task.get("clarification"),
+        "verdict": rep["verdict"],
+        "passed_items": passed,
+        "remaining_items": remaining,
+        "reasons": rep["reasons"],
+        "changes_since_baseline": rep["changes"],
+        "resume_changes": task.get("resume_changes") or {},
+        "recovery": rep.get("recovery", ""),
+        "note": task.get("note", ""),
+        "next": task.get("next", ""),
+        "recommended_command": recommended,
+    }
+
+
+def render_handoff(packet: dict) -> str:
+    """Render a handoff packet to concise Markdown for a fresh session or another model."""
+    lines = [
+        f"# Task Handoff · {packet['id']} (r{packet['revision']}, {packet['status']})",
+        "",
+        f"- Target: `{packet['workspace']}/{packet['project']}` ({packet['env']}) · intent=`{packet['intent']}`",
+        f"- Verdict: `{packet['verdict']}` · Scope: {packet['scope']}",
+        f"- Last note: {packet['note']}",
+        f"- Next step: {packet['next'] or '(none)'}",
+        f"- Recommended command: `{packet['recommended_command']}`",
+        "",
+        "## Verbatim Requests",
+        "",
+    ]
+    for idx, req in enumerate(packet["requests"], 1):
+        lines.append(f"{idx}. {req}")
+    if packet.get("passed_items"):
+        lines += ["", "## Passed Items", "", ", ".join(f"`{x}`" for x in packet["passed_items"])]
+    if packet.get("remaining_items"):
+        lines += ["", "## Remaining Items", ""]
+        for item in packet["remaining_items"]:
+            note = f" ({'; '.join(item['notes'])})" if item["notes"] else ""
+            lines.append(f"- `{item['label']}`: `{item['state']}`{note}")
+    if packet.get("reasons"):
+        lines += ["", "## Open Gates", ""]
+        lines.extend(f"- {r}" for r in packet["reasons"])
+    if packet.get("changes_since_baseline"):
+        lines += ["", "## File Changes Since Baseline", ""]
+        lines.extend(f"- `{c['kind']}` `{c['path']}`" for c in packet["changes_since_baseline"])
+    return "\n".join(lines)

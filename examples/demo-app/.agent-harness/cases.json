@@ -1,0 +1,9 @@
+{
+  "unit_tests": {
+    "mode": "command",
+    "command": ["${PYTHON}", "-m", "unittest", "test_app.py"],
+    "expect_exit": 0,
+    "watch": ["app.py", "test_app.py"],
+    "level": 3
+  }
+}

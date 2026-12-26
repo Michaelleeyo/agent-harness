@@ -5,24 +5,33 @@ description: 通用研发工作流统一入口。用于排查、缺陷修复、�
 
 # 确定性研发工作流
 
-大模型负责理解与执行，确定性代码（`agent-harness`）负责状态机、乐观锁、文件快照、L1–L5 证据门禁与独立盲审校验。
+大模型负责理解与执行，确定性代码（`agent-harness`）负责状态机、乐观锁、需求澄清门禁、文件快照、机器验收执行器、L1–L5 证据门禁与独立盲审校验。
 
-## 1 定位预览与歧义澄清
+## 专业分工（Specialist Roles）
+
+本工作流按阶段协作四类专家角色（见 `agents/`），避免单一上下文身兼数职：
+
+- **需求拆解与澄清**（`agents/requirement-analyst.md`）：拆解原话、明确范围/角色/验收标准、决策表与反例。
+- **缺陷排查与根因定位**（`agents/bug-investigator.md`）：五步法复现基线、文件:行号根因链、两轮止损与最小改动。
+- **页面功能与视觉验收**（`agents/ui-auditor.md`）：改前/改后多视口基线、脱敏遮罩与五维视觉审查。
+- **独立盲审复核**（`agents/requirement-reviewer.md`）：仅看复核包、Diff 与证据附件，按 `critical`/`required`/`optional`/`nit` 分级把关。
+
+## 1 定位预览与需求澄清门禁（未定不许开工）
 
 - 保留用户脱敏原话与换行，禁止自行总结改写后建单。
-- **歧义门禁（停下来反问）**：当目标范围、运行环境、历史数据兼容或操作授权存在分歧且无法从本地源码消除时，带着选项与后果一次问清，禁止靠猜测直接改动。
+- **需求澄清硬门禁**：范围、角色/操作主体、验收标准或关键歧义未确认前，建单必须带 `--clarify-first` / `--question` 锁定澄清门禁；门禁未解除前，`PreToolUse` 钩子会阻断代码修改，且禁止结单。用户确认后通过 `agent-harness clarify`（或 `resolve_clarification`）解除。
 - 先检索同类历史经验（`recall_lessons` 或 `agent-harness lessons ... --related`），历史经验仅作线索，不能替代本次证据。
 
-## 2 建单定界
+## 2 建单定界与续办交接
 
 - 改动前调用 `start_task` 或 `agent-harness start`，系统会自动从原话推断意图（只读信号自动锁只读）与 9 类业务影响维度（`time`/`people`/`identity`/`form`/`write`/`external`/`lifecycle`/`ui`/`no_send`），生成实施前决策清单与业务检查项，并锁定项目起始文件快照。
-- 结合源码追踪结果按 `docs/standards/business-acceptance.md` 补全 `--impact`、决策表、反例、`--allow-file`（允许修改边界）与 `--require`（自定义验收项）；涉及页面视觉改动时同步遵守 `docs/standards/ui-acceptance.md`。
-- 需求追加或变更时调用 `revise_task` / `agent-harness revise` 并传入当前 `revision`，防止并发覆盖。
+- 结合源码追踪结果按 `docs/standards/business-acceptance.md` 补全 `--impact`、`--scenario`（机器可执行验收用例）、`--allow-file` 与 `--require`；涉及视觉改动同步遵守 `docs/standards/ui-acceptance.md`。
+- 需求追加或变更调用 `revise_task` / `agent-harness revise` 并传当前 `revision`。跨会话中断时使用 `pause` / `block` 保存断点，新窗口先调 `handoff` 读取机器核验交接单再 `resume`。
 
-## 3 实施验证
+## 3 实施与机器验收执行
 
 - 严格遵守建单后动态注入的场景规范（`profiles/`：`debugging` / `frontend` / `sql` / `visual`）。
-- 排错遵循“复现 -> 定位（文件:行号）-> 最小化 -> 修复 -> 补防线”，连续两轮未生效立即止损回查假设。
+- 登记的 `scenario/*` 用例**禁止自报通过**，必须由 `agent-harness verify` / `verify-suite`（或 MCP `run_verification`）由机器真实执行并生成带 `case_sha256` 的防伪证据文件。
 - 仅在授权范围内操作，禁止泄露凭据或绕过 `PreToolUse` 钩子。
 
 ## 4 证据与独立盲审结单
