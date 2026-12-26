@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-harness"
+version = "0.1.0"
+description = "Deterministic engineering harness for coding agents: optimistic-locked task ledger, L1-L5 evidence gates, file-snapshot staleness, independent blind review, lifecycle hooks, and knowledge promotion."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+mcp = ["mcp>=1.0.0"]
+
+[project.scripts]
+agent-harness = "agent_harness.cli:main"
+
+[tool.setuptools]
+packages = [
+    "agent_harness",
+    "agent_harness.adapters",
+    "agent_harness.agents_assets",
+    "agent_harness.hooks_assets",
+    "agent_harness.profiles_assets",
+    "agent_harness.knowledge_assets",
+]
+
+[tool.setuptools.package-dir]
+"agent_harness.agents_assets" = "agents"
+"agent_harness.hooks_assets" = "hooks"
+"agent_harness.profiles_assets" = "profiles"
+"agent_harness.knowledge_assets" = "knowledge"
+
+[tool.setuptools.package-data]
+"agent_harness.agents_assets" = ["*.md"]
+"agent_harness.hooks_assets" = ["*.py", "*.json", "*.md"]
+"agent_harness.profiles_assets" = ["*.md"]
+"agent_harness.knowledge_assets" = ["*/*.json"]
