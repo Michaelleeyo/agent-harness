@@ -1,5 +1,7 @@
 # agent-harness
 
+[![CI](https://github.com/Michaelleeyo/agent-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/Michaelleeyo/agent-harness/actions/workflows/ci.yml)
+
 [English](README.md) | **简体中文**
 
 **面向编码 Agent 的确定性工程护栏（Deterministic engineering harness for coding agents）。**
